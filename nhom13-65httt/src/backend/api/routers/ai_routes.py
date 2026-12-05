@@ -1,6 +1,6 @@
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field, field_validator
 
 from ai_service.anomaly_detection import AnomalyDetectionService
 from ai_service.category_classifier import get_classifier
@@ -10,15 +10,29 @@ from api.security import get_current_user
 
 router = APIRouter(prefix="/api/v1/ai", tags=["AI Intelligence Layer"])
 
+_ALLOWED_DIRECTIONS = {"INCOME", "EXPENSE", "TRANSFER"}
+
 
 class ClassifyRequest(BaseModel):
-    description: str
-    counterparty: str = ""
+    description: str = Field(..., max_length=2000)
+    counterparty: str = Field(default="", max_length=500)
     direction: Optional[str] = None
+
+    @field_validator("direction")
+    @classmethod
+    def validate_direction(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        cleaned = value.strip().upper()
+        if not cleaned:
+            return None
+        if cleaned not in _ALLOWED_DIRECTIONS:
+            raise ValueError("direction phải thuộc {'INCOME', 'EXPENSE', 'TRANSFER'}.")
+        return cleaned
 
 
 class BatchClassifyRequest(BaseModel):
-    items: List[ClassifyRequest]
+    items: List[ClassifyRequest] = Field(default_factory=list, max_length=500)
 
 
 @router.post("/classify")
@@ -71,7 +85,7 @@ def retrain_classifier(
 @router.post("/detect-anomalies")
 def run_anomaly_detection(
     persist: bool = True,
-    contamination: float = 0.03,
+    contamination: float = Query(default=0.03, gt=0.0, le=0.5),
     current_user: dict = Depends(get_current_user),
 ):
     """Chạy mô hình Isolation Forest + Z-Score (>2.5σ) và cập nhật cờ is_anomaly vào fact_transactions theo user_id."""
@@ -82,7 +96,7 @@ def run_anomaly_detection(
 
 @router.post("/forecast")
 def run_cashflow_forecast(
-    horizon_days: int = 30,
+    horizon_days: int = Query(default=30, ge=1, le=365),
     persist: bool = True,
     current_user: dict = Depends(get_current_user),
 ):
@@ -94,11 +108,16 @@ def run_cashflow_forecast(
 
 @router.get("/burn-rate")
 def get_burn_rate(
-    year: Optional[int] = None,
-    month: Optional[int] = None,
+    year: Optional[int] = Query(default=None, ge=1900, le=2100),
+    month: Optional[int] = Query(default=None, ge=1, le=12),
     current_user: dict = Depends(get_current_user),
 ):
     """Tính tốc độ đốt ngân sách (Burn-rate) và dự phóng số dư cuối tháng theo user_id (Câu hỏi nghiệp vụ số 4)."""
+    if (year is None) != (month is None):
+        raise HTTPException(
+            status_code=422,
+            detail="Phải truyền đồng thời cả year và month, hoặc bỏ trống cả hai.",
+        )
     user_id = int(current_user["user_id"])
     return BurnRateAnalyzer.analyze_month(user_id=user_id, year=year, month=month)
 
