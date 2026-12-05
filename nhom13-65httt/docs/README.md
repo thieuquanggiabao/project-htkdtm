@@ -24,6 +24,7 @@ Kho tài liệu này chứa toàn bộ các đặc tả kỹ thuật, kiến tr�
 | **15** | [15_phuong_phap_danh_gia_nlp.md](15_phuong_phap_danh_gia_nlp.md) | - Phương pháp đánh giá mô hình NLP: kiểm soát data leakage (`StratifiedGroupKFold`, cô lập TF-IDF theo calibration fold), Holdout 58 mẫu, Benchmark độc lập 75 mẫu, so sánh model cũ 13 lớp vs mới 15 lớp và Confusion Matrix. |
 | **16** | [16_huong_dan_va_danh_gia_anomaly_detection.md](16_huong_dan_va_danh_gia_anomaly_detection.md) | - Hướng dẫn thuật toán và đánh giá module phát hiện bất thường: Z-score theo danh mục ($O(N \log N)$, chống masking & future leakage), Isolation Forest (`batch` vs `historical`), Ensemble Score, cô lập `user_id` và so sánh trên benchmark 104 giao dịch giả lập. |
 | **17** | [17_huong_dan_va_danh_gia_forecasting_burn_rate.md](17_huong_dan_va_danh_gia_forecasting_burn_rate.md) | - Hướng dẫn thuật toán và đánh giá module dự báo dòng tiền & Burn-rate: `CashflowForecaster` (`SARIMAX_ARIMA_v1.1`, tách chi cố định chống double-counting, fallback theo thứ), `BurnRateAnalyzer`, cô lập `user_id` và benchmark giả lập 304 ngày. |
+| **18** | [18_tong_hop_danh_gia_va_ban_giao_module_ai.md](18_tong_hop_danh_gia_va_ban_giao_module_ai.md) | - Tổng hợp kết quả đánh giá 4 module AI (NLP, Anomaly, Forecasting, Burn-rate), kiểm chứng PostgreSQL & 8 BI Views, hướng dẫn vận hành/kiểm thử và tài liệu bàn giao bảo vệ đồ án. |
 
 ---
 
