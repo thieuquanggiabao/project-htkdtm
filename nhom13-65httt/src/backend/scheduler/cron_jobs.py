@@ -120,58 +120,73 @@ def scan_watch_folder(force_rescan: bool = False) -> dict:
 
 def job_daily_ai_refresh():
     """Tác vụ hằng ngày: chạy lại Phát hiện giao dịch bất thường và Dự báo dòng tiền 30 ngày riêng theo từng user_id."""
+    summary = {
+        "status": "ok",
+        "users_total": 0,
+        "total_anomalies": 0,
+        "forecasted_users": 0,
+        "anomaly_failed": 0,
+        "forecast_failed": 0,
+    }
     try:
         with get_db_session() as db:
             user_rows = db.execute(
                 text("SELECT user_id FROM users WHERE is_active = TRUE ORDER BY user_id")
             ).fetchall()
 
-        total_anomalies = 0
-        forecasted_users = 0
+        summary["users_total"] = len(user_rows)
         for (uid,) in user_rows:
             uid_int = int(uid)
             try:
                 anom_res = AnomalyDetectionService().detect_and_update_db(user_id=uid_int, persist=True)
-                total_anomalies += int(anom_res.get("anomalies_detected", 0))
+                summary["total_anomalies"] += int(anom_res.get("anomalies_detected", 0))
             except Exception as exc:
+                summary["anomaly_failed"] += 1
                 logger.error(f"Lỗi anomaly user_id={uid_int} trong job_daily_ai_refresh: {exc}")
 
             try:
                 fc_res = CashflowForecaster().run_forecast(user_id=uid_int, horizon_days=30, persist=True)
                 if fc_res.get("status") != "insufficient_data":
-                    forecasted_users += 1
+                    summary["forecasted_users"] += 1
             except Exception as exc:
+                summary["forecast_failed"] += 1
                 logger.error(f"Lỗi forecast user_id={uid_int} trong job_daily_ai_refresh: {exc}")
 
         logger.info(
-            f"Daily AI refresh hoàn thành: {total_anomalies} anomalies, "
-            f"forecasted {forecasted_users}/{len(user_rows)} users"
+            f"Daily AI refresh hoàn thành: {summary['total_anomalies']} anomalies, "
+            f"forecasted {summary['forecasted_users']}/{summary['users_total']} users"
         )
     except Exception as exc:
+        summary["status"] = "error"
         logger.error(f"Lỗi khi chạy job_daily_ai_refresh: {exc}")
+    return summary
 
 
 def job_weekly_report():
     """Tác vụ hằng tuần (Chủ nhật 20:00): tổng hợp bản tin tài chính riêng theo từng user active (fail-closed khi chưa có kênh nhận riêng)."""
+    summary = {"status": "ok", "users_total": 0, "processed": 0, "failed": 0}
     try:
         with get_db_session() as db:
             user_rows = db.execute(
                 text("SELECT user_id FROM users WHERE is_active = TRUE ORDER BY user_id")
             ).fetchall()
 
-        processed = 0
+        summary["users_total"] = len(user_rows)
         for (uid,) in user_rows:
             uid_int = int(uid)
             try:
                 res = WeeklyReportAgent.send_weekly_report(user_id=uid_int)
-                processed += 1
+                summary["processed"] += 1
                 logger.info(f"Weekly report user_id={uid_int}: mode={res.get('delivery', {}).get('mode')}")
             except Exception as exc:
+                summary["failed"] += 1
                 logger.error(f"Lỗi weekly report user_id={uid_int}: {exc}")
 
-        logger.info(f"Weekly report job hoàn thành cho {processed}/{len(user_rows)} users.")
+        logger.info(f"Weekly report job hoàn thành cho {summary['processed']}/{summary['users_total']} users.")
     except Exception as exc:
+        summary["status"] = "error"
         logger.error(f"Lỗi khi chạy job_weekly_report: {exc}")
+    return summary
 
 
 def start_scheduler():
