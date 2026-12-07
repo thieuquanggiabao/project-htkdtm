@@ -61,7 +61,7 @@
         "height": 24,
         "chartId": 14,
         "sliceName": "KPI: Tổng Chi Tiêu Dự Báo 30 Ngày Tới (VND)",
-        "uuid": "07401c5a-06e0-4268-ad8d-874a541414a0"
+        "uuid": "5c8692d8-8957-479e-a555-53060212498d"
       }
     },
     "CHART-c-0-1-15": {
@@ -78,7 +78,7 @@
         "height": 24,
         "chartId": 15,
         "sliceName": "KPI: Giao Dịch Bất Thường Cần Rà Soát",
-        "uuid": "31f3268e-3f96-4dda-ab3d-642116d41467"
+        "uuid": "1fd21f39-2b35-4bac-bc03-388ff2115ea1"
       }
     },
     "CHART-c-0-2-16": {
@@ -95,7 +95,7 @@
         "height": 24,
         "chartId": 16,
         "sliceName": "KPI: Dự Phóng Số Dư Cuối Tháng (VND)",
-        "uuid": "970d11e3-4c3c-4e73-9249-cd9743483a6a"
+        "uuid": "90808910-fa2b-4ff4-b522-5d5ea8e5784b"
       }
     },
     "ROW-row-1": {
@@ -126,7 +126,7 @@
         "height": 60,
         "chartId": 17,
         "sliceName": "Dự Báo Chi Tiêu 30 Ngày Tới Kèm Khoảng Tin Cậy 95% (SARIMAX/ARIMA)",
-        "uuid": "f18a0f43-fc0f-4df5-b067-16249b9e7480"
+        "uuid": "7724fefb-2f31-4654-95db-6a2cea691de3"
       }
     },
     "ROW-row-2": {
@@ -157,7 +157,7 @@
         "height": 54,
         "chartId": 18,
         "sliceName": "Danh Sách Giao Dịch Bất Thường AI Cảnh Báo (Câu hỏi 5)",
-        "uuid": "c70f385f-ec28-42d1-96a6-9bf89261f53d"
+        "uuid": "d0cf0253-5e38-45ef-9e04-12fabfb0ebe2"
       }
     }
   },

@@ -385,6 +385,24 @@ SELECT
     user_id,
     day_name,
     day_of_week,
+    CASE day_of_week
+        WHEN 2 THEN 1
+        WHEN 3 THEN 2
+        WHEN 4 THEN 3
+        WHEN 5 THEN 4
+        WHEN 6 THEN 5
+        WHEN 7 THEN 6
+        ELSE 7
+    END AS iso_day_of_week,
+    CASE day_of_week
+        WHEN 2 THEN '1. Thứ Hai'
+        WHEN 3 THEN '2. Thứ Ba'
+        WHEN 4 THEN '3. Thứ Tư'
+        WHEN 5 THEN '4. Thứ Năm'
+        WHEN 6 THEN '5. Thứ Sáu'
+        WHEN 7 THEN '6. Thứ Bảy'
+        ELSE '7. Chủ Nhật'
+    END AS day_label,
     hour,
     LPAD(hour::TEXT, 2, '0') || 'h' AS hour_label,
     is_weekend,

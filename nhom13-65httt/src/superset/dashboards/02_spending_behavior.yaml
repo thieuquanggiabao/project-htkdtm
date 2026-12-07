@@ -91,7 +91,7 @@ charts:
     params:
       viz_type: "heatmap_v2"
       x_axis: "hour_label"
-      groupby: "day_name"
+      groupby: "day_label"
       metric:
         expressionType: "SIMPLE"
         column:
@@ -105,6 +105,7 @@ charts:
       yscale_interval: -1
       xscale_interval: -1
       sort_x_axis: "alpha_asc"
+      sort_y_axis: "alpha_desc"
       row_limit: 500
 
   - uuid: "d17df82d-8509-4964-a245-b0ebd341924e"

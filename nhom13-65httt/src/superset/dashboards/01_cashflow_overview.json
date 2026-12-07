@@ -63,7 +63,7 @@
         "height": 24,
         "chartId": 1,
         "sliceName": "KPI: Tổng Thu Nhập Tháng Hiện Tại (VND)",
-        "uuid": "21651f0d-2c3f-4e46-af5a-51171eb76301"
+        "uuid": "2f1f79cc-1e64-430a-b9b9-884935426687"
       }
     },
     "CHART-c-0-1-2": {
@@ -80,7 +80,7 @@
         "height": 24,
         "chartId": 2,
         "sliceName": "KPI: Tổng Chi Tiêu Tháng Hiện Tại (VND)",
-        "uuid": "c534ab3e-7ced-4c1b-a324-17528ddb0c6e"
+        "uuid": "3e752e47-0ca8-4c5d-8b62-8637c1637c8e"
       }
     },
     "CHART-c-0-2-3": {
@@ -97,7 +97,7 @@
         "height": 24,
         "chartId": 3,
         "sliceName": "KPI: Tỷ Lệ Tiết Kiệm Ròng Tháng (%)",
-        "uuid": "bba276ce-bcc1-4f9c-8179-efaa91e1eb67"
+        "uuid": "07ce5a38-b119-4abd-993c-7799acd83d56"
       }
     },
     "CHART-c-0-3-4": {
@@ -114,7 +114,7 @@
         "height": 24,
         "chartId": 4,
         "sliceName": "KPI: Số Dư Cuối Tháng Dự Kiến (VND)",
-        "uuid": "862529c4-f03c-4755-9e3b-69a9cfb38dfa"
+        "uuid": "bd107bb6-ecb4-4950-af3c-3288e3246aa2"
       }
     },
     "ROW-row-1": {
@@ -146,7 +146,7 @@
         "height": 48,
         "chartId": 5,
         "sliceName": "Tốc Độ Đốt Ngân Sách Tháng Hiện Tại (%)",
-        "uuid": "0c19a136-edde-472b-9356-6027793029fe"
+        "uuid": "93a0b2ba-f080-42ea-a98e-fe9e2757f557"
       }
     },
     "CHART-c-1-1-6": {
@@ -163,7 +163,7 @@
         "height": 48,
         "chartId": 6,
         "sliceName": "Thu Nhập vs Chi Tiêu & Tiết Kiệm Ròng Theo Tháng",
-        "uuid": "72fe17ef-352f-4561-be2d-8c92b84f2678"
+        "uuid": "5e3b4247-982d-4c6a-b306-1096f629cae0"
       }
     },
     "ROW-row-2": {
@@ -194,7 +194,7 @@
         "height": 56,
         "chartId": 7,
         "sliceName": "Sankey: Luồng Di Chuyển Dòng Tiền (Thu Nhập → Quỹ Chi → Danh Mục)",
-        "uuid": "053fb5ae-b22f-425e-b18d-f04ddd7e084c"
+        "uuid": "842eacfa-6480-4a7e-9c8a-873e29244263"
       }
     },
     "ROW-row-3": {
@@ -225,7 +225,7 @@
         "height": 54,
         "chartId": 8,
         "sliceName": "Giám Sát Ngân Sách Vượt Trần Theo Danh Mục (Câu hỏi 2)",
-        "uuid": "e9b03dfb-58cd-4d70-9984-e6e38fce20af"
+        "uuid": "622eca00-0854-47e9-ab97-76f5cf1036b6"
       }
     }
   },

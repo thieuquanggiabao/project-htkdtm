@@ -60,7 +60,7 @@
         "height": 56,
         "chartId": 9,
         "sliceName": "Heatmap: Mật Độ Chi Tiêu Theo Khung Giờ × Thứ Trong Tuần (Câu hỏi 3)",
-        "uuid": "709f63dc-fff3-4132-b3ba-2418d964e98c"
+        "uuid": "7e75f595-aa11-4931-8576-2f2ed55f7531"
       }
     },
     "ROW-row-1": {
@@ -92,7 +92,7 @@
         "height": 52,
         "chartId": 10,
         "sliceName": "Tỷ Trọng Chi Tiêu Theo Danh Mục (Donut Chart)",
-        "uuid": "d17df82d-8509-4964-a245-b0ebd341924e"
+        "uuid": "2d21a06e-4802-4a7e-a1eb-5773b0f15223"
       }
     },
     "CHART-c-1-1-11": {
@@ -109,7 +109,7 @@
         "height": 52,
         "chartId": 11,
         "sliceName": "Phân Bổ Chi Tiêu Theo Nguồn Tiền / Ví Điện Tử",
-        "uuid": "bce5394d-3c81-4342-9673-b14a684f2c2c"
+        "uuid": "b66d3158-b4cb-4a0f-a0f4-dab5e9550a2e"
       }
     },
     "ROW-row-2": {
@@ -140,7 +140,7 @@
         "height": 50,
         "chartId": 12,
         "sliceName": "Top Đơn Vị Thụ Hưởng (Merchants) Chi Tiêu Nhiều Nhất",
-        "uuid": "f9aa0be2-1446-41fa-9812-f0e240f2eeb5"
+        "uuid": "1aedf918-5159-48fc-8d44-252c96b3a331"
       }
     },
     "ROW-row-3": {
@@ -171,7 +171,7 @@
         "height": 56,
         "chartId": 13,
         "sliceName": "Bảng Chi Tiết Giao Dịch Sạch (Drill-down & Tìm Kiếm)",
-        "uuid": "25288623-a4b8-4268-9337-c4c7ab60d34c"
+        "uuid": "7d9a4001-5813-41e6-a5e0-6174c9472335"
       }
     }
   },
@@ -191,7 +191,7 @@
       "datasource_id": 4,
       "params": {
         "x_axis": "hour_label",
-        "groupby": "day_name",
+        "groupby": "day_label",
         "metric": {
           "expressionType": "SIMPLE",
           "column": {
@@ -208,6 +208,7 @@
         "yscale_interval": -1,
         "xscale_interval": -1,
         "sort_x_axis": "alpha_asc",
+        "sort_y_axis": "alpha_desc",
         "row_limit": 500,
         "datasource": "4__table",
         "viz_type": "heatmap_v2"

@@ -232,6 +232,7 @@ def provision():
             elif viz_type == "heatmap_v2":
                 query["columns"] = [params["x_axis"], params["groupby"]]
                 query["metrics"] = [params["metric"]]
+                query["orderby"] = [[params["x_axis"], True], [params["groupby"], False]]
             elif viz_type == "pie":
                 query["columns"] = params["groupby"]
                 query["metrics"] = [params["metric"]]
@@ -423,7 +424,7 @@ def provision():
             "heatmap_v2",
             {
                 "x_axis": "hour_label",
-                "groupby": "day_name",
+                "groupby": "day_label",
                 "metric": make_adhoc_metric("total_spending", "SUM", "Tổng chi tiêu (VND)"),
                 "linear_color_scheme": "superset_seq_1",
                 "show_values": False,
@@ -432,6 +433,7 @@ def provision():
                 "yscale_interval": -1,
                 "xscale_interval": -1,
                 "sort_x_axis": "alpha_asc",
+                "sort_y_axis": "alpha_desc",
                 "row_limit": 500,
             },
         )
