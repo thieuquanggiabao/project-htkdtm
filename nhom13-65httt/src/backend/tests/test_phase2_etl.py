@@ -86,6 +86,68 @@ def test_receipt_ocr_marks_missing_date_as_inferred():
     assert dto.raw_metadata["transaction_status"] == "UNKNOWN"
 
 
+def test_receipt_ocr_parses_time_before_numeric_date_and_multiline_message():
+    dto = ReceiptOCREngine().parse_receipt_text(
+        "Số tiền: 2,000,000 VND\n"
+        "12:17 Chủ Nhật 08/11/2026\n"
+        "Nội dung giao dịch:\n"
+        "Thanh toán hóa đơn tiền điện\n"
+        "Mã giao dịch: TX-123"
+    )
+
+    assert dto is not None
+    assert dto.transaction_time.isoformat() == "2026-11-08T12:17:00+07:00"
+    assert dto.transaction_message == "Thanh toán hóa đơn tiền điện"
+    assert dto.raw_metadata["transaction_clock_inferred"] is False
+
+
+def test_receipt_ocr_parses_vietnamese_month_and_ignores_status_bar_time():
+    dto = ReceiptOCREngine().parse_receipt_text(
+        "09:14\n"
+        "Lời nhắn\n"
+        "Thanh toán QR\n"
+        "Ngày thực hiện\n"
+        "1 thg 11, 2026 lúc 23:27\n"
+        "Số tiền: 1,080,000 VND"
+    )
+
+    assert dto is not None
+    assert dto.transaction_time.isoformat() == "2026-11-01T23:27:00+07:00"
+    assert dto.transaction_message == "Thanh toán QR"
+
+
+def test_receipt_ocr_does_not_use_status_bar_clock_when_receipt_has_no_time():
+    dto = ReceiptOCREngine().parse_receipt_text(
+        "14:02\n"
+        "Mã giao dịch: TX-456\n"
+        "Ngày giao dịch\n"
+        "07/11/2026\n"
+        "Số tiền: 311,400 VND"
+    )
+
+    assert dto is not None
+    assert dto.transaction_time.isoformat() == "2026-11-07T00:00:00+07:00"
+    assert dto.raw_metadata["transaction_date_inferred"] is False
+    assert dto.raw_metadata["transaction_clock_inferred"] is True
+
+
+def test_receipt_ocr_joins_wrapped_transaction_message_without_next_field():
+    dto = ReceiptOCREngine().parse_receipt_text(
+        "Nội dung giao dịch:\n"
+        "MBVCB.16914588119.6311BFTVG\n"
+        "UDHGR837.HRG.CT tu 73701691453388119\n"
+        "HO KINH DOANH NHA HANG\n"
+        "Mã giao dịch\nTX-789\n"
+        "Tổng tiền: 311,400 VND"
+    )
+
+    assert dto is not None
+    assert dto.transaction_message == (
+        "MBVCB.16914588119.6311BFTVG UDHGR837.HRG.CT tu "
+        "73701691453388119 HO KINH DOANH NHA HANG"
+    )
+
+
 def test_receipt_ocr_detects_failed_status_and_avoids_transaction_code_description():
     dto = ReceiptOCREngine().parse_receipt_text(
         "Highlands Coffee\n"

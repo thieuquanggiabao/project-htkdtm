@@ -171,3 +171,17 @@ def test_failed_image_response_says_it_was_not_recorded():
     assert "tin nhắn #44" in response
     assert "GIAO DỊCH THẤT BẠI" in response
     assert "Không ghi giao dịch này vào hệ thống." in response
+
+
+def test_receipt_response_does_not_show_inferred_clock_as_transaction_time():
+    transaction = _transaction("SUCCESS")
+    transaction.raw_metadata["transaction_clock_inferred"] = True
+    result = TelegramReceiptProcessor._build_result(
+        transaction,
+        {"status": "success", "failed": False, "inserted": 1, "deduplicated": 0},
+    )
+
+    response = FinanceTelegramBot.format_receipt_response(result, message_id=46)
+
+    assert result["extracted"]["time"] is None
+    assert "Giờ: Chưa nhận diện được từ ảnh" in response
