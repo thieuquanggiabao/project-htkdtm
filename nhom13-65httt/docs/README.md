@@ -25,6 +25,8 @@ Kho tài liệu này chứa toàn bộ các đặc tả kỹ thuật, kiến tr�
 | **16** | [16_huong_dan_va_danh_gia_anomaly_detection.md](16_huong_dan_va_danh_gia_anomaly_detection.md) | - Hướng dẫn thuật toán và đánh giá module phát hiện bất thường: Z-score theo danh mục ($O(N \log N)$, chống masking & future leakage), Isolation Forest (`batch` vs `historical`), Ensemble Score, cô lập `user_id` và so sánh trên benchmark 104 giao dịch giả lập. |
 | **17** | [17_huong_dan_va_danh_gia_forecasting_burn_rate.md](17_huong_dan_va_danh_gia_forecasting_burn_rate.md) | - Hướng dẫn thuật toán và đánh giá module dự báo dòng tiền & Burn-rate: `CashflowForecaster` (`SARIMAX_ARIMA_v1.1`, tách chi cố định chống double-counting, fallback theo thứ), `BurnRateAnalyzer`, cô lập `user_id` và benchmark giả lập 304 ngày. |
 | **18** | [18_tong_hop_danh_gia_va_ban_giao_module_ai.md](18_tong_hop_danh_gia_va_ban_giao_module_ai.md) | - Tổng hợp kết quả đánh giá 4 module AI (NLP, Anomaly, Forecasting, Burn-rate), kiểm chứng PostgreSQL & 8 BI Views, hướng dẫn vận hành/kiểm thử và tài liệu bàn giao bảo vệ đồ án. |
+| **19** | [19_huong_dan_cai_dat_telegram_bot_ocr.md](19_huong_dan_cai_dat_telegram_bot_ocr.md) | - Cài đặt, cấu hình token/chat ID, chạy Telegram Bot OCR bằng Docker Compose và xử lý sự cố. |
+| **20** | [20_phuong_phap_xay_dung_luong_telegram_bot_ocr.md](20_phuong_phap_xay_dung_luong_telegram_bot_ocr.md) | - Sơ đồ luồng Telegram → OCR → parser → staging → ETL; phương pháp chuẩn hóa, mở rộng và kiểm thử. |
 
 ---
 

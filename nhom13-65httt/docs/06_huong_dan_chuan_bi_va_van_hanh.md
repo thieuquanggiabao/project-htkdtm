@@ -116,6 +116,8 @@ python src/database/mock_data/generate_mock_data.py
 
 ### 4.3. Chạy Telegram Bot nhận ảnh biên lai
 
+> Hướng dẫn cài đặt, vận hành và phương pháp xây dựng chi tiết: [Cài đặt Telegram Bot OCR](19_huong_dan_cai_dat_telegram_bot_ocr.md) và [Luồng Telegram Bot/OCR](20_phuong_phap_xay_dung_luong_telegram_bot_ocr.md).
+
 1. Điền `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` và `TELEGRAM_USER_ID` trong
    `.env`. Chat ID được giới hạn trong bot; các chat khác sẽ bị bỏ qua.
 2. Khởi chạy riêng bot cùng PostgreSQL và backend:
