@@ -112,8 +112,8 @@ class FinanceTelegramBot:
                 f"{image_ref}: {header}\n"
                 f"Trạng thái trên ảnh: {transaction_status}\n"
                 f"Số tiền: {extracted['amount']:,.0f} VND\n"
-                f"Ngày: {extracted['date']}\n"
-                f"Giờ: {extracted['time']}\n"
+                f"Ngày: {display_value(extracted.get('date'), 'Chưa nhận diện được từ ảnh')}\n"
+                f"Giờ: {display_value(extracted.get('time'), 'Chưa nhận diện được từ ảnh')}\n"
                 f"{receipt_details(extracted)}"
             )
 
@@ -123,8 +123,8 @@ class FinanceTelegramBot:
                 f"❌ {image_ref}: ẢNH THỂ HIỆN GIAO DỊCH THẤT BẠI\n"
                 "Không ghi giao dịch này vào hệ thống.\n"
                 f"Số tiền nhận diện: {extracted['amount']:,.0f} VND\n"
-                f"Ngày: {extracted['date']}\n"
-                f"Giờ: {extracted['time']}\n"
+                f"Ngày: {display_value(extracted.get('date'), 'Chưa nhận diện được từ ảnh')}\n"
+                f"Giờ: {display_value(extracted.get('time'), 'Chưa nhận diện được từ ảnh')}\n"
                 f"{receipt_details(extracted)}"
             )
 

@@ -65,11 +65,20 @@ class TelegramReceiptProcessor:
 
     @staticmethod
     def _build_result(transaction: RawTransactionDTO, summary: dict[str, Any]) -> dict[str, Any]:
+        metadata = transaction.raw_metadata
         extracted = {
             "amount": abs(transaction.amount),
-            "date": transaction.transaction_time.strftime("%Y-%m-%d"),
-            "time": transaction.transaction_time.strftime("%H:%M:%S"),
-            "transaction_status": transaction.raw_metadata.get("transaction_status", "UNKNOWN"),
+            "date": (
+                None
+                if metadata.get("transaction_date_inferred", False)
+                else transaction.transaction_time.strftime("%Y-%m-%d")
+            ),
+            "time": (
+                None
+                if metadata.get("transaction_clock_inferred", False)
+                else transaction.transaction_time.strftime("%H:%M:%S")
+            ),
+            "transaction_status": metadata.get("transaction_status", "UNKNOWN"),
             "merchant": transaction.counterparty_name,
             "description": transaction.raw_description,
             "reference_code": transaction.reference_code,

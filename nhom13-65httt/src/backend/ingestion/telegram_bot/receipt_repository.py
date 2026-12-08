@@ -52,7 +52,7 @@ class ReceiptStagingRepository:
                     "unassigned_account": transaction.unassigned_account_number if transaction else None,
                     "sender_bank": transaction.sender_bank_name if transaction else None,
                     "receiver_bank": transaction.receiver_bank_name if transaction else None,
-                    "unassigned_bank": transaction.unassigned_bank_name if transaction else None,
+                    "unassigned_bank": transaction. if transaction else None,
                     "transaction_type": transaction.transaction_type if transaction else None,
                     "transaction_message": transaction.transaction_message if transaction else None,
                     "transaction_status": (

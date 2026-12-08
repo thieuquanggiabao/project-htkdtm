@@ -15,16 +15,17 @@ class ReceiptTextParser:
 
     RECEIPT_FIELD_LABELS = (
         r"Mã\s*(?:giao\s*dịch|GD)|Transaction\s*(?:ID|code)|"
-        r"Reference(?:\s*(?:No\.?|number))?|"
+        r"Mã\s*tham\s*chiếu|Reference(?:\s*(?:No\.?|number))?|"
         r"Số\s*tài\s*khoản|Tài\s*khoản|Account(?:\s*(?:number|no\.?))?|"
-        r"Ngân\s*hàng|Bank|"
+        r"Tên\s*người\s*nhận|Người\s*nhận|Recipient|Ngân\s*hàng|Bank|"
         r"Loại\s*giao\s*dịch|Transaction\s*type|Type\s*of\s*transaction|"
         r"Nội\s*dung(?:\s*giao\s*dịch)?|Lời\s*nhắn(?:\s*giao\s*dịch)?|"
         r"Message|Description|Details|"
         r"Trạng\s*thái(?:\s*giao\s*dịch)?|Status|"
         r"Tổng\s*tiền|Tổng\s*cộng|Thành\s*tiền|Total|Grand\s*total|"
-        r"Số\s*tiền|Amount|Ngày(?:\s*giao\s*dịch)?|Date|Giờ|Time|"
-        r"Phí(?:\s*giao\s*dịch)?|Fee"
+        r"Số\s*tiền|Amount|Ngày(?:\s*(?:giao\s*dịch|thực\s*hiện))?|Date|Giờ|Time|"
+        r"Phí(?:\s*(?:giao\s*dịch|dịch\s*vụ|chuyển\s*tiền))?|Fee|"
+        r"Hình\s*thức(?:\s*chuyển)?"
     )
 
     KNOWN_MERCHANTS = [
@@ -74,28 +75,97 @@ class ReceiptTextParser:
         return float(amount)
 
     @staticmethod
-    def _parse_transaction_time(ocr_text: str) -> Tuple[Optional[datetime], bool]:
-        date_match = re.search(
-            r"(?<!\d)(\d{1,4}[./-]\d{1,2}[./-]\d{2,4}(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?)(?!\d)",
-            ocr_text,
+    def _parse_transaction_time_details(
+        ocr_text: str,
+    ) -> Tuple[Optional[datetime], bool, bool]:
+        date_patterns = (
+            re.compile(r"(?<!\d)(\d{4})[./-](\d{1,2})[./-](\d{1,2})(?!\d)"),
+            re.compile(r"(?<!\d)(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})(?!\d)"),
+            re.compile(
+                r"(?<!\d)(\d{1,2})\s*(?:thg|tháng|thang)\s*"
+                r"(\d{1,2})(?:\s*,?\s*(\d{4}))?",
+                re.IGNORECASE,
+            ),
         )
-        if not date_match:
-            return datetime.now(VN_TZ), True
+        time_pattern = re.compile(
+            r"(?<!\d)([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?(?!\d)"
+        )
+        lines = ocr_text.splitlines()
+        parsed_date = None
+        date_line_index = None
 
-        raw_datetime = date_match.group(1).replace("T", " ")
-        formats = (
-            "%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%d/%m/%Y",
-            "%d-%m-%Y %H:%M:%S", "%d-%m-%Y %H:%M", "%d-%m-%Y",
-            "%d.%m.%Y %H:%M:%S", "%d.%m.%Y %H:%M", "%d.%m.%Y",
-            "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d",
-            "%Y/%m/%d %H:%M:%S", "%Y/%m/%d %H:%M", "%Y/%m/%d",
+        for index, line in enumerate(lines):
+            for pattern_index, pattern in enumerate(date_patterns):
+                match = pattern.search(line)
+                if not match:
+                    continue
+                try:
+                    parts = [int(part) for part in match.groups() if part is not None]
+                    if pattern_index == 0:
+                        year, month, day = parts
+                    elif pattern_index == 1:
+                        day, month, year = parts
+                        if year < 100:
+                            year += 2000
+                    else:
+                        day, month = parts[:2]
+                        year = parts[2] if len(parts) == 3 else datetime.now(VN_TZ).year
+                    parsed_date = datetime(year, month, day, tzinfo=VN_TZ)
+                    date_line_index = index
+                except ValueError:
+                    return None, False, False
+                break
+            if date_line_index is not None:
+                break
+
+        time_match = None
+        if date_line_index is not None:
+            nearby_line_indexes = (
+                date_line_index,
+                date_line_index - 1,
+                date_line_index + 1,
+            )
+            for index in nearby_line_indexes:
+                if index < 0 or index >= len(lines):
+                    continue
+                time_match = time_pattern.search(lines[index])
+                if time_match:
+                    break
+        else:
+            labeled_time = re.compile(
+                r"^\s*(?:giờ|thời\s*gian(?:\s*giao\s*dịch|\s*thực\s*hiện)?|time)"
+                r"(?:\s*[:：\-–]\s*|\s+)(.*)$",
+                re.IGNORECASE,
+            )
+            for line in lines:
+                label_match = labeled_time.match(line)
+                if label_match:
+                    time_match = time_pattern.search(label_match.group(1))
+                    if time_match:
+                        break
+
+        inferred_date = parsed_date is None
+        inferred_time = time_match is None
+        if parsed_date is None:
+            parsed_date = datetime.now(VN_TZ)
+        if time_match:
+            hour, minute, second = time_match.groups()
+            parsed_time = parsed_date.replace(
+                hour=int(hour), minute=int(minute), second=int(second or 0)
+            )
+        elif inferred_date:
+            parsed_time = parsed_date
+        else:
+            parsed_time = parsed_date.replace(hour=0, minute=0, second=0)
+
+        return parsed_time, inferred_date, inferred_time
+
+    @staticmethod
+    def _parse_transaction_time(ocr_text: str) -> Tuple[Optional[datetime], bool]:
+        parsed_time, inferred_date, inferred_time = (
+            ReceiptTextParser._parse_transaction_time_details(ocr_text)
         )
-        for date_format in formats:
-            try:
-                return datetime.strptime(raw_datetime, date_format).replace(tzinfo=VN_TZ), False
-            except ValueError:
-                continue
-        return None, False
+        return parsed_time, inferred_date or inferred_time
 
     @classmethod
     def _extract_amount(cls, ocr_text: str) -> Optional[float]:
@@ -165,6 +235,7 @@ class ReceiptTextParser:
         normalized_text: str,
         label_pattern: str,
         excluded_label_patterns: Tuple[str, ...] = (),
+        include_continuation: bool = False,
     ) -> Optional[str]:
         fold_diacritics = cls._fold_diacritics
         label_re = re.compile(
@@ -192,16 +263,21 @@ class ReceiptTextParser:
             if not match:
                 continue
             value = line[match.start(1):match.end(1)].strip(" \t:：-–")
-            if value:
+            if value and not include_continuation:
                 return value
 
+            values = [value] if value else []
             for next_line in lines[index + 1:]:
                 candidate = next_line.strip()
                 if not candidate:
                     continue
                 if known_label_re.match(fold_diacritics(candidate)):
                     break
-                return candidate
+                values.append(candidate)
+                if not include_continuation:
+                    break
+            if values:
+                return " ".join(values)
         return None
 
     @staticmethod
@@ -282,6 +358,7 @@ class ReceiptTextParser:
                 normalized_text,
                 r"Nội\s*dung(?:\s*giao\s*dịch)?|Lời\s*nhắn(?:\s*giao\s*dịch)?|"
                 r"Message|Description|Details",
+                include_continuation=True,
             ),
         }
 
@@ -359,7 +436,7 @@ class ReceiptTextParser:
         if amount_val is None:
             return None
 
-        tx_time, inferred_time = self._parse_transaction_time(ocr_text)
+        tx_time, inferred_date, inferred_clock = self._parse_transaction_time_details(ocr_text)
         if tx_time is None:
             return None
 
@@ -368,6 +445,8 @@ class ReceiptTextParser:
         transaction_status = self._extract_transaction_status(normalized_text)
         details = self._extract_receipt_details(normalized_text)
         message_description = details["transaction_message"]
+        if message_description:
+            message_description = re.sub(r"\s+", " ", message_description).strip()
         if message_description and re.match(
             r"^(?:Ma\s*(?:giao\s*dich|GD)|Transaction\s*ID|Reference)\b",
             self._fold_diacritics(message_description),
@@ -393,7 +472,9 @@ class ReceiptTextParser:
             raw_metadata={
                 "chat_id": chat_id,
                 "ocr_length": len(ocr_text),
-                "transaction_time_inferred": inferred_time,
+                "transaction_time_inferred": inferred_date or inferred_clock,
+                "transaction_date_inferred": inferred_date,
+                "transaction_clock_inferred": inferred_clock,
                 "transaction_status": transaction_status,
             },
             sender_account_number=details["sender_account_number"],
