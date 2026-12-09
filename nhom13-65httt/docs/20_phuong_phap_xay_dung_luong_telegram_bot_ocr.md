@@ -34,7 +34,10 @@ Bot dùng long polling, được đăng ký trong Compose dưới profile `teleg
 | --- | --- |
 | [`bot.py`](../src/backend/ingestion/telegram_bot/bot.py) | Khởi tạo Telegram application, xác thực chat ID, nhận photo/document ảnh, giới hạn 10 MB, tải ảnh, gọi processor và định dạng phản hồi. |
 | [`ocr_engine.py`](../src/backend/ingestion/telegram_bot/ocr_engine.py) | Đọc ảnh bằng Pillow, chuyển grayscale, tăng tương phản bằng autocontrast và gọi Tesseract với `vie+eng`. Đồng thời điều phối parser. |
-| [`receipt_text_parser.py`](../src/backend/ingestion/telegram_bot/receipt_text_parser.py) | Trích xuất số tiền, ngày/giờ, trạng thái, cửa hàng, mã tham chiếu, tài khoản, ngân hàng, loại giao dịch và lời nhắn. |
+| [`receipt_text_parser.py`](../src/backend/ingestion/telegram_bot/receipt_text_parser.py) | Điều phối chuẩn hóa và trích xuất để tạo `RawTransactionDTO`, giữ API parser mà OCR engine đang sử dụng. |
+| [`receipt_text_normalizer.py`](../src/backend/ingestion/telegram_bot/receipt_text_normalizer.py) | Chuẩn hóa số tiền, ngày/giờ, trạng thái, tên cửa hàng và dấu tiếng Việt. |
+| [`receipt_field_extractor.py`](../src/backend/ingestion/telegram_bot/receipt_field_extractor.py) | Nhận diện các trường có nhãn như mã tham chiếu, tài khoản, ngân hàng, loại giao dịch và lời nhắn. |
+| [`receipt_description_extractor.py`](../src/backend/ingestion/telegram_bot/receipt_description_extractor.py) | Làm sạch mô tả và tìm mô tả thay thế khi OCR không có nội dung gắn nhãn. |
 | [`receipt_repository.py`](../src/backend/ingestion/telegram_bot/receipt_repository.py) | Ghi văn bản OCR và trường đã nhận diện vào `stg_raw_receipts`; `ON CONFLICT (telegram_file_id) DO NOTHING` ngăn cùng một file Telegram được lưu lại. |
 | [`receipt_processor.py`](../src/backend/ingestion/telegram_bot/receipt_processor.py) | Gắn `user_id`, lưu staging, chặn giao dịch có trạng thái thất bại và chuyển giao dịch còn lại cho ETL. |
 | [`pipeline_runner.py`](../src/backend/etl_pipeline/pipeline_runner.py) | Chuẩn hóa, phân loại, khử trùng, nạp fact table và ghi log thực thi. |
