@@ -1,0 +1,237 @@
+# ==============================================================================
+# DASHBOARD 03: DỰ BÁO & CẢNH BÁO AI (AI FORECAST & ANOMALIES)
+# ==============================================================================
+# Chuẩn cấu hình Apache Superset (Portable YAML - không phụ thuộc ID cứng,
+# không chứa mật khẩu hay thông tin nhạy cảm).
+# Tác giả : Nguyễn Thị Khanh (MSV: 2351160531 - Nhóm 13 - 65HTTT)
+# Câu hỏi nghiệp vụ đáp ứng: BQ4 (Dự báo 30 ngày & Số dư cuối tháng),
+#                            BQ5 (Phát hiện giao dịch bất thường & Cảnh báo)
+# ==============================================================================
+
+version: "1.0.0"
+dashboard_title: "03. Dự báo & Cảnh báo AI (AI Forecast & Anomalies)"
+slug: "ai-forecast-anomalies"
+uuid: "a1030000-1365-4000-8000-000000000003"
+published: true
+database_name: "Personal Finance DW (PostgreSQL)"
+schema: "public"
+rls_column: "user_id"
+description: >-
+  Dashboard tích hợp kết quả mô hình AI: dự báo chi tiêu 30 ngày tới kèm dải
+  tin cậy 95% (SARIMAX/Prophet), dự phóng số dư cuối tháng, xu hướng tỷ lệ giao
+  dịch bất thường theo ngày và bảng danh sách giao dịch bất thường (Isolation
+  Forest + Z-Score) liên kết với quy tắc Alerts & Reports vượt ngân sách.
+
+metadata:
+  cross_filters_enabled: true
+  color_scheme: "supersetColors"
+  refresh_frequency: 0
+  linked_alerts_config: "../alerts_config.yaml"
+  native_filter_configuration:
+    - id: "NATIVE_FILTER-anomaly-date-03"
+      name: "Thời gian phát sinh bất thường"
+      filterType: "filter_time"
+      targets:
+        - dataset_name: "vw_anomaly_feed"
+          column: "full_date"
+        - dataset_name: "vw_bi_anomaly_rate"
+          column: "full_date"
+      defaultDataMask:
+        extraFormData:
+          time_range: "No filter"
+    - id: "NATIVE_FILTER-anomaly-category-03"
+      name: "Danh mục bất thường"
+      filterType: "filter_select"
+      targets:
+        - dataset_name: "vw_anomaly_feed"
+          column: "category_name"
+      controlValues:
+        multiSelect: true
+        enableEmptyFilter: false
+    - id: "NATIVE_FILTER-anomaly-account-03"
+      name: "Tài khoản phát sinh bất thường"
+      filterType: "filter_select"
+      targets:
+        - dataset_name: "vw_anomaly_feed"
+          column: "account_name"
+      controlValues:
+        multiSelect: true
+        enableEmptyFilter: false
+
+layout:
+  grid_columns: 12
+  rows:
+    - row_id: "ROW-01-AI-KPIS"
+      charts:
+        - chart_uuid: "07401c5a-06e0-4268-ad8d-874a541414a0"
+          width: 4
+          height: 24
+        - chart_uuid: "31f3268e-3f96-4dda-ab3d-642116d41467"
+          width: 4
+          height: 24
+        - chart_uuid: "970d11e3-4c3c-4e73-9249-cd9743483a6a"
+          width: 4
+          height: 24
+    - row_id: "ROW-02-FORECAST-SERIES"
+      charts:
+        - chart_uuid: "f18a0f43-fc0f-4df5-b067-16249b9e7480"
+          width: 12
+          height: 60
+    - row_id: "ROW-03-ANOMALY-RATE"
+      charts:
+        - chart_uuid: "d1030019-1365-4000-8000-000000000019"
+          width: 12
+          height: 44
+    - row_id: "ROW-04-ANOMALY-FEED"
+      charts:
+        - chart_uuid: "c70f385f-ec28-42d1-96a6-9bf89261f53d"
+          width: 12
+          height: 54
+
+charts:
+  - uuid: "07401c5a-06e0-4268-ad8d-874a541414a0"
+    slice_name: "KPI: Tổng Chi Tiêu Dự Báo 30 Ngày Tới (VND)"
+    viz_type: "big_number_total"
+    dataset_name: "vw_burn_rate_gauge"
+    virtual_dataset_ref: "ds_burn_rate_eom_projection"
+    business_question: "BQ4"
+    params:
+      viz_type: "big_number_total"
+      metric:
+        expressionType: "SIMPLE"
+        column:
+          column_name: "total_30d_forecast"
+        aggregate: "MAX"
+        label: "Dự báo 30 ngày (VND)"
+      subheader: "Mô hình chuỗi thời gian SARIMAX / Prophet (KPI MAPE <= 15%)"
+      y_axis_format: ",.0f"
+      header_font_size: 0.4
+      subheader_font_size: 0.15
+
+  - uuid: "31f3268e-3f96-4dda-ab3d-642116d41467"
+    slice_name: "KPI: Giao Dịch Bất Thường Cần Rà Soát"
+    viz_type: "big_number_total"
+    dataset_name: "vw_burn_rate_gauge"
+    virtual_dataset_ref: "ds_burn_rate_eom_projection"
+    business_question: "BQ5"
+    params:
+      viz_type: "big_number_total"
+      metric:
+        expressionType: "SIMPLE"
+        column:
+          column_name: "total_anomalies"
+        aggregate: "MAX"
+        label: "Số giao dịch bất thường"
+      subheader: "Câu hỏi 5: Isolation Forest + Z-Score (>2.5σ)"
+      y_axis_format: ",.0f"
+      header_font_size: 0.4
+      subheader_font_size: 0.15
+
+  - uuid: "970d11e3-4c3c-4e73-9249-cd9743483a6a"
+    slice_name: "KPI: Dự Phóng Số Dư Cuối Tháng (VND)"
+    viz_type: "big_number_total"
+    dataset_name: "vw_burn_rate_gauge"
+    virtual_dataset_ref: "ds_burn_rate_eom_projection"
+    business_question: "BQ4"
+    params:
+      viz_type: "big_number_total"
+      metric:
+        expressionType: "SIMPLE"
+        column:
+          column_name: "projected_eom_balance"
+        aggregate: "MAX"
+        label: "Số dư cuối tháng"
+      subheader: "Thu nhập tháng - (Thực chi + Dự báo ngày còn lại)"
+      y_axis_format: ",.0f"
+      header_font_size: 0.4
+      subheader_font_size: 0.15
+
+  - uuid: "f18a0f43-fc0f-4df5-b067-16249b9e7480"
+    slice_name: "Dự Báo Chi Tiêu 30 Ngày Tới Kèm Khoảng Tin Cậy 95% (SARIMAX/ARIMA)"
+    viz_type: "echarts_timeseries_line"
+    dataset_name: "vw_ai_forecast_combined"
+    virtual_dataset_ref: "ds_actual_vs_ai_forecast"
+    business_question: "BQ4"
+    params:
+      viz_type: "echarts_timeseries_line"
+      x_axis: "record_date"
+      time_grain_sqla: "P1D"
+      metrics:
+        - expressionType: "SIMPLE"
+          column:
+            column_name: "actual_spending"
+          aggregate: "SUM"
+          label: "Chi tiêu thực tế (VND)"
+        - expressionType: "SIMPLE"
+          column:
+            column_name: "predicted_spending"
+          aggregate: "SUM"
+          label: "Dự báo AI (VND)"
+        - expressionType: "SIMPLE"
+          column:
+            column_name: "upper_bound"
+          aggregate: "SUM"
+          label: "Cận trên 95%"
+        - expressionType: "SIMPLE"
+          column:
+            column_name: "lower_bound"
+          aggregate: "SUM"
+          label: "Cận dưới 95%"
+      color_scheme: "supersetColors"
+      show_legend: true
+      y_axis_format: ",.0f"
+      rich_tooltip: true
+      markerEnabled: true
+      markerSize: 4
+
+  - uuid: "d1030019-1365-4000-8000-000000000019"
+    slice_name: "Xu Hướng Tỷ Lệ Giao Dịch Bất Thường Theo Ngày (%)"
+    viz_type: "echarts_timeseries_bar"
+    dataset_name: "vw_bi_anomaly_rate"
+    virtual_dataset_ref: "ds_anomaly_monitoring"
+    business_question: "BQ5"
+    params:
+      viz_type: "echarts_timeseries_bar"
+      x_axis: "full_date"
+      time_grain_sqla: "P1D"
+      metrics:
+        - expressionType: "SIMPLE"
+          column:
+            column_name: "anomaly_count"
+          aggregate: "SUM"
+          label: "Số GD bất thường"
+        - expressionType: "SQL"
+          sqlExpression: "SUM(anomaly_count) * 100.0 / NULLIF(SUM(eligible_transaction_count), 0)"
+          label: "Tỷ lệ bất thường (%)"
+      color_scheme: "supersetColors"
+      show_legend: true
+      y_axis_format: ".2f"
+      rich_tooltip: true
+
+  - uuid: "c70f385f-ec28-42d1-96a6-9bf89261f53d"
+    slice_name: "Danh Sách Giao Dịch Bất Thường AI Cảnh Báo (Câu hỏi 5)"
+    viz_type: "table"
+    dataset_name: "vw_anomaly_feed"
+    virtual_dataset_ref: "ds_anomaly_monitoring"
+    business_question: "BQ5"
+    params:
+      viz_type: "table"
+      query_mode: "raw"
+      all_columns:
+        - "full_date"
+        - "day_name"
+        - "hour"
+        - "account_name"
+        - "category_name"
+        - "merchant_name"
+        - "amount"
+        - "anomaly_score"
+        - "clean_description"
+        - "source_type"
+      order_by_cols:
+        - "[\"anomaly_score\", false]"
+      row_limit: 100
+      include_search: true
+      page_length: 15
+      show_cell_bars: true
+      color_pn: true

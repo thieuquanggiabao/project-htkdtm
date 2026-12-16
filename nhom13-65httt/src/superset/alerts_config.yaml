@@ -1,0 +1,291 @@
+# ==============================================================================
+# CẤU HÌNH QUY TẮC CẢNH BÁO VƯỢT NGÂN SÁCH & BẤT THƯỜNG AI (SUPERSET ALERTS)
+# ==============================================================================
+# Đề tài  : Hệ thống Quản lý Tài chính Cá nhân Thông minh tích hợp thu thập
+#           dữ liệu tự động, AI phân loại và dự báo, trực quan hóa Superset
+# Nhóm    : nhom13-65httt (Lớp 65HTTT - Học phần HTKDTM)
+# Tác giả : Nguyễn Thị Khanh (MSV: 2351160531)
+#
+# Lưu ý bảo mật:
+#   - Không hardcode mật khẩu SMTP, email thật hay Telegram Bot Token.
+#   - Toàn bộ thông tin nhạy cảm tham chiếu qua biến môi trường (${VAR}) từ .env.
+# ==============================================================================
+
+metadata:
+  version: "1.0.0"
+  database_name: "Personal Finance DW (PostgreSQL)"
+  timezone: "Asia/Ho_Chi_Minh"
+  default_grace_period_seconds: 14400
+  default_working_timeout_seconds: 300
+
+# ==============================================================================
+# 1. ĐIỀU KIỆN TIÊN QUYẾT ĐỂ CHẠY ALERTS & REPORTS TỰ ĐỘNG TRÊN SUPERSET
+# ==============================================================================
+prerequisites:
+  superset_config_flags:
+    ALERT_REPORTS: true
+    ALERT_REPORTS_NOTIFICATION_DRY_RUN: false
+  required_services:
+    - "Redis Broker (đã có trong docker-compose.yml: service redis)"
+    - "Celery Beat & Celery Worker (cần bổ sung khi kích hoạt gửi lịch tự động)"
+    - "Headless Chromium / Playwright (chỉ cần nếu đính kèm ảnh chụp PNG Dashboard)"
+  notification_channels:
+    email_smtp:
+      enabled: true
+      smtp_host: "${SMTP_HOST:-smtp.gmail.com}"
+      smtp_port: "${SMTP_PORT:-587}"
+      smtp_starttls: true
+      smtp_user: "${SMTP_USER}"
+      smtp_password: "${SMTP_PASSWORD}"
+      mail_from: "${SMTP_MAIL_FROM}"
+      default_recipient: "${ALERT_EMAIL_RECIPIENT}"
+    telegram_webhook:
+      enabled: true
+      bot_token_env: "TELEGRAM_BOT_TOKEN"
+      chat_id_env: "TELEGRAM_CHAT_ID"
+      note: "Có thể kết nối qua backend notification service hoặc webhook nội bộ."
+
+# ==============================================================================
+# 2. DANH SÁCH QUY TẮC CẢNH BÁO (ALERTS)
+# ==============================================================================
+alerts:
+  - id: "alert_category_over_budget"
+    name: "Cảnh báo: Danh mục chi tiêu vượt trần ngân sách tháng (>100%)"
+    active: true
+    severity: "HIGH"
+    business_question: "BQ2"
+    database_name: "Personal Finance DW (PostgreSQL)"
+    crontab: "0 20 * * *"
+    timezone: "Asia/Ho_Chi_Minh"
+    description: >-
+      Kiểm tra hằng ngày lúc 20:00 xem có danh mục chi tiêu nào trong tháng gần
+      nhất đã vượt quá hạn mức monthly_budget (is_over_budget = TRUE) hay không.
+    sql: |
+      WITH latest_period AS (
+          SELECT user_id, MAX(report_month) AS latest_month
+          FROM vw_category_budget_monitoring
+          GROUP BY user_id
+      )
+      SELECT COUNT(*) AS over_budget_categories
+      FROM vw_category_budget_monitoring v
+      INNER JOIN latest_period lp
+          ON lp.user_id = v.user_id AND lp.latest_month = v.report_month
+      WHERE v.monthly_budget > 0
+        AND v.is_over_budget = TRUE;
+    validator:
+      type: "operator"
+      config:
+        op: ">"
+        threshold: 0
+    report_content:
+      type: "chart"
+      dashboard_slug: "cashflow-overview"
+      chart_slice_name: "Giám Sát Ngân Sách Vượt Trần Theo Danh Mục (Câu hỏi 2)"
+      report_format: "TEXT"
+    notification:
+      subject: "[HTKDTM Cảnh Báo] Có danh mục chi tiêu vượt trần ngân sách tháng!"
+      channels:
+        - type: "Email"
+          recipients: "${ALERT_EMAIL_RECIPIENT}"
+      message_template: >-
+        Phát hiện danh mục chi tiêu vượt hạn mức ngân sách tháng. Vui lòng mở
+        Dashboard '01. Tổng quan Dòng tiền' để kiểm tra chi tiết tỷ lệ vượt (%)
+        và điều chỉnh kế hoạch chi tiêu.
+
+  - id: "alert_category_budget_warning_80pct"
+    name: "Cảnh báo sớm: Danh mục sắp chạm trần ngân sách (>= 80%)"
+    active: true
+    severity: "MEDIUM"
+    business_question: "BQ2"
+    database_name: "Personal Finance DW (PostgreSQL)"
+    crontab: "30 19 * * *"
+    timezone: "Asia/Ho_Chi_Minh"
+    description: >-
+      Cảnh báo sớm lúc 19:30 hằng ngày khi ít nhất một danh mục đã tiêu thụ từ
+      80% đến 100% hạn mức ngân sách tháng để người dùng chủ động hãm chi tiêu.
+    sql: |
+      WITH latest_period AS (
+          SELECT user_id, MAX(report_month) AS latest_month
+          FROM vw_category_budget_monitoring
+          GROUP BY user_id
+      )
+      SELECT COUNT(*) AS near_limit_categories
+      FROM vw_category_budget_monitoring v
+      INNER JOIN latest_period lp
+          ON lp.user_id = v.user_id AND lp.latest_month = v.report_month
+      WHERE v.monthly_budget > 0
+        AND (v.actual_spent * 100.0 / v.monthly_budget) >= 80.0
+        AND (v.actual_spent * 100.0 / v.monthly_budget) <= 100.0;
+    validator:
+      type: "operator"
+      config:
+        op: ">"
+        threshold: 0
+    report_content:
+      type: "chart"
+      dashboard_slug: "cashflow-overview"
+      chart_slice_name: "Giám Sát Ngân Sách Vượt Trần Theo Danh Mục (Câu hỏi 2)"
+      report_format: "TEXT"
+    notification:
+      subject: "[HTKDTM Cảnh Báo Sớm] Danh mục chi tiêu đã đạt >= 80% ngân sách"
+      channels:
+        - type: "Email"
+          recipients: "${ALERT_EMAIL_RECIPIENT}"
+      message_template: >-
+        Một hoặc nhiều danh mục đã sử dụng trên 80% hạn mức ngân sách tháng.
+        Hãy cân đối lại chi tiêu nhóm Linh hoạt (Wants) trong những ngày còn lại.
+
+  - id: "alert_total_burn_rate_critical"
+    name: "Cảnh báo nguy cấp: Burn-rate >= 90% hoặc dự phóng âm số dư cuối tháng"
+    active: true
+    severity: "CRITICAL"
+    business_question: "BQ4"
+    database_name: "Personal Finance DW (PostgreSQL)"
+    crontab: "0 21 * * *"
+    timezone: "Asia/Ho_Chi_Minh"
+    description: >-
+      Kiểm tra hằng tối lúc 21:00 tốc độ đốt tổng ngân sách tháng và dự phóng số
+      dư cuối tháng từ vw_burn_rate_gauge. Kích hoạt khi burn-rate >= 90% hoặc
+      projected_eom_balance < 0.
+    sql: |
+      SELECT COUNT(*) AS critical_users
+      FROM vw_burn_rate_gauge
+      WHERE budget_utilization_pct >= 90.0
+         OR projected_eom_balance < 0;
+    validator:
+      type: "operator"
+      config:
+        op: ">"
+        threshold: 0
+    report_content:
+      type: "dashboard"
+      dashboard_slug: "cashflow-overview"
+      report_format: "PNG"
+    notification:
+      subject: "[HTKDTM Khẩn] Nguy cơ thâm hụt cuối tháng / Burn-rate vượt 90%"
+      channels:
+        - type: "Email"
+          recipients: "${ALERT_EMAIL_RECIPIENT}"
+      message_template: >-
+        Tốc độ đốt ngân sách tháng đã đạt từ 90% trở lên hoặc số dư cuối tháng
+        dự phóng đang bị âm. Kiểm tra ngay Gauge Burn-rate và dự báo AI 30 ngày.
+
+  - id: "alert_ai_high_severity_anomaly"
+    name: "Cảnh báo AI: Phát hiện giao dịch bất thường mức độ Cao (score >= 0.85)"
+    active: true
+    severity: "HIGH"
+    business_question: "BQ5"
+    database_name: "Personal Finance DW (PostgreSQL)"
+    crontab: "0 */4 * * *"
+    timezone: "Asia/Ho_Chi_Minh"
+    description: >-
+      Rà soát mỗi 4 giờ các giao dịch bất thường có điểm Isolation Forest >= 0.85
+      phát sinh trong 7 ngày gần nhất để người dùng kịp thời đối chiếu sao kê.
+    sql: |
+      SELECT COUNT(*) AS high_risk_anomalies
+      FROM vw_anomaly_feed
+      WHERE anomaly_score >= 0.85
+        AND full_date >= CURRENT_DATE - INTERVAL '7 days';
+    validator:
+      type: "operator"
+      config:
+        op: ">"
+        threshold: 0
+    report_content:
+      type: "chart"
+      dashboard_slug: "ai-forecast-anomalies"
+      chart_slice_name: "Danh Sách Giao Dịch Bất Thường AI Cảnh Báo (Câu hỏi 5)"
+      report_format: "TEXT"
+    notification:
+      subject: "[HTKDTM AI Alert] Phát hiện giao dịch bất thường cần xác minh!"
+      channels:
+        - type: "Email"
+          recipients: "${ALERT_EMAIL_RECIPIENT}"
+      message_template: >-
+        Mô hình AI (Isolation Forest + Z-Score) vừa gắn cờ giao dịch lệch chuẩn
+        mức độ cao (anomaly_score >= 0.85). Lưu ý: đây là tín hiệu rà soát, vui
+        lòng đối chiếu trực tiếp với sao kê ngân hàng trên Dashboard 03.
+
+  - id: "alert_ai_forecast_mape_drift"
+    name: "Cảnh báo mô hình AI: Sai số dự báo MAPE vượt ngưỡng KPI 15%"
+    active: true
+    severity: "MEDIUM"
+    business_question: "BQ4"
+    database_name: "Personal Finance DW (PostgreSQL)"
+    crontab: "0 8 * * 1"
+    timezone: "Asia/Ho_Chi_Minh"
+    description: >-
+      Kiểm tra định kỳ sáng Thứ Hai lúc 08:00 chất lượng mô hình dự báo chuỗi
+      thời gian trên tập ngày có cả thực tế và dự báo trong 14 ngày gần nhất.
+    sql: |
+      WITH actual_daily AS (
+          SELECT user_id, full_date AS record_date, SUM(abs_amount) AS actual_spending
+          FROM vw_clean_transactions
+          WHERE direction = 'EXPENSE'
+            AND full_date >= CURRENT_DATE - INTERVAL '14 days'
+          GROUP BY user_id, full_date
+      ),
+      forecast_daily AS (
+          SELECT DISTINCT ON (user_id, forecast_date)
+              user_id, forecast_date AS record_date, predicted_amount AS predicted_spending
+          FROM ai_spending_forecast
+          WHERE category_id IS NULL
+            AND forecast_date >= CURRENT_DATE - INTERVAL '14 days'
+          ORDER BY user_id, forecast_date, run_date DESC
+      )
+      SELECT COALESCE(
+          ROUND(
+              AVG(
+                  ABS(a.actual_spending - fc.predicted_spending) * 100.0
+                  / NULLIF(a.actual_spending, 0)
+              ),
+              2
+          ),
+          0
+      ) AS recent_14d_mape_pct
+      FROM actual_daily a
+      INNER JOIN forecast_daily fc
+          ON a.user_id = fc.user_id AND a.record_date = fc.record_date
+      WHERE a.actual_spending > 0;
+    validator:
+      type: "operator"
+      config:
+        op: ">"
+        threshold: 15.0
+    report_content:
+      type: "dashboard"
+      dashboard_slug: "ai-forecast-anomalies"
+      report_format: "PNG"
+    notification:
+      subject: "[HTKDTM AI Monitor] Sai số dự báo MAPE vượt ngưỡng 15%"
+      channels:
+        - type: "Email"
+          recipients: "${ALERT_EMAIL_RECIPIENT}"
+      message_template: >-
+        Sai số MAPE 14 ngày gần nhất của mô hình dự báo chi tiêu vượt ngưỡng 15%.
+        Khuyến nghị chạy lại pipeline huấn luyện dự báo với dữ liệu giao dịch mới.
+
+# ==============================================================================
+# 3. BÁO CÁO ĐỊNH KỲ (SCHEDULED REPORTS)
+# ==============================================================================
+reports:
+  - id: "report_weekly_finance_digest"
+    name: "Báo cáo tổng kết tài chính cá nhân hàng tuần"
+    active: true
+    crontab: "0 20 * * 0"
+    timezone: "Asia/Ho_Chi_Minh"
+    description: >-
+      Gửi bản tổng kết dòng tiền và dự báo/cảnh báo AI vào 20:00 tối Chủ Nhật
+      hàng tuần để người dùng xem lại hiệu quả tiết kiệm tuần qua.
+    deliverables:
+      - type: "dashboard"
+        dashboard_slug: "cashflow-overview"
+        report_format: "PNG"
+      - type: "dashboard"
+        dashboard_slug: "ai-forecast-anomalies"
+        report_format: "PNG"
+    notification:
+      subject: "[HTKDTM Weekly Digest] Báo cáo dòng tiền & cảnh báo AI tuần qua"
+      channels:
+        - type: "Email"
+          recipients: "${ALERT_EMAIL_RECIPIENT}"

@@ -1,0 +1,159 @@
+services:
+  # ==========================================================
+  # 1. Cơ sở dữ liệu & Kho dữ liệu Star Schema (PostgreSQL 16)
+  # ==========================================================
+  postgres_db:
+    image: postgres:16-alpine
+    container_name: htkdtm_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./src/database/init_database.sql:/docker-entrypoint-initdb.d/init_database.sql:ro
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:?Set POSTGRES_USER in .env} -d ${POSTGRES_DB:?Set POSTGRES_DB in .env}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - htkdtm_network
+
+  # ==========================================================
+  # 2. Redis Cache & Task Broker
+  # ==========================================================
+  redis:
+    image: redis:7-alpine
+    container_name: htkdtm_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - htkdtm_network
+
+  # ==========================================================
+  # 3. Backend Service: Ingestion, ETL, AI & RESTful API (FastAPI)
+  # ==========================================================
+  backend:
+    build:
+      context: ./src/backend
+      dockerfile: Dockerfile
+    container_name: htkdtm_backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      - ./src/backend:/app
+      - ./docs:/app/docs:ro
+      - ./csv:/app/watch_statements
+    depends_on:
+      postgres_db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - htkdtm_network
+
+  # ==========================================================
+  # 4. Telegram Receipt Bot (chỉ bật khi đã cấu hình allowlist)
+  # ==========================================================
+  telegram_bot:
+    profiles: ["telegram"]
+    build:
+      context: ./src/backend
+      dockerfile: Dockerfile
+    container_name: htkdtm_telegram_bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    command: ["python", "-m", "ingestion.telegram_bot.bot"]
+    volumes:
+      - ./src/backend:/app
+    depends_on:
+      postgres_db:
+        condition: service_healthy
+    networks:
+      - htkdtm_network
+
+  # ==========================================================
+  # 5. Nền tảng Trực quan hóa Doanh nghiệp (Apache Superset)
+  # ==========================================================
+  superset:
+    build:
+      context: ./src/frontend/superset
+      dockerfile: Dockerfile
+    container_name: htkdtm_superset
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "${SUPERSET_PORT:-8088}:8088"
+    environment:
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?Set SUPERSET_SECRET_KEY in .env}
+      SUPERSET_GUEST_TOKEN_SECRET: ${SUPERSET_GUEST_TOKEN_SECRET:?Set SUPERSET_GUEST_TOKEN_SECRET in .env}
+      SUPERSET_PORT: 8088
+      # Kết nối PostgreSQL Data Warehouse qua mạng nội bộ Docker (htkdtm_network)
+      # SQLAlchemy URI mặc định được tạo an toàn từ các biến POSTGRES_* (hoặc ghi đè bằng SUPERSET_DW_SQLALCHEMY_URI)
+      POSTGRES_HOST: ${POSTGRES_HOST:-postgres_db}
+      POSTGRES_INTERNAL_PORT: ${POSTGRES_INTERNAL_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      SUPERSET_DW_DATABASE_NAME: ${SUPERSET_DW_DATABASE_NAME:-Personal Finance DW (PostgreSQL)}
+      SUPERSET_DW_SQLALCHEMY_URI: ${SUPERSET_DW_SQLALCHEMY_URI:-}
+    volumes:
+      - ./src/frontend/superset/superset_config.py:/app/pythonpath/superset_config.py
+      - ./src/frontend/superset:/app/superset_assets
+      - ./src/superset:/app/finance_bi
+      - superset_home:/app/superset_home
+    healthcheck:
+      test: [ "CMD-SHELL", "/app/.venv/bin/python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8088/health', timeout=5)\"" ]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+    depends_on:
+      postgres_db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - htkdtm_network
+
+  # ==========================================================
+  # 6. Giao diện Web Portal React (Personal CFO Hub - :3000)
+  # ==========================================================
+  portal:
+    build:
+      context: ./src/frontend/portal
+      dockerfile: Dockerfile
+    container_name: htkdtm_portal
+    restart: unless-stopped
+    ports:
+      - "${PORTAL_PORT:-3000}:80"
+    depends_on:
+      - backend
+      - superset
+    networks:
+      - htkdtm_network
+
+volumes:
+  postgres_data:
+    name: htkdtm_postgres_data
+  redis_data:
+    name: htkdtm_redis_data
+  superset_home:
+    name: htkdtm_superset_home
+
+networks:
+  htkdtm_network:
+    name: htkdtm_network
+    driver: bridge

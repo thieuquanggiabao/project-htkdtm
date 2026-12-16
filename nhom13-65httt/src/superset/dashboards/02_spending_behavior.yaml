@@ -1,0 +1,241 @@
+# ==============================================================================
+# DASHBOARD 02: PHÂN TÍCH HÀNH VI CHI TIÊU (SPENDING BEHAVIOR)
+# ==============================================================================
+# Chuẩn cấu hình Apache Superset (Portable YAML - không phụ thuộc ID cứng,
+# không chứa mật khẩu hay thông tin nhạy cảm).
+# Tác giả : Nguyễn Thị Khanh (MSV: 2351160531 - Nhóm 13 - 65HTTT)
+# Câu hỏi nghiệp vụ đáp ứng: BQ2 (Cơ cấu danh mục), BQ3 (Khung giờ & Thứ chi tiêu)
+# ==============================================================================
+
+version: "1.0.0"
+dashboard_title: "02. Phân tích Hành vi Chi tiêu (Spending Behavior)"
+slug: "spending-behavior"
+uuid: "a1020000-1365-4000-8000-000000000002"
+published: true
+database_name: "Personal Finance DW (PostgreSQL)"
+schema: "public"
+rls_column: "user_id"
+description: >-
+  Dashboard chuyên sâu về hành vi và thói quen chi tiêu: Heatmap mật độ chi tiêu
+  theo khung giờ × thứ trong tuần, cơ cấu tỷ trọng danh mục, phân bổ theo tài
+  khoản/ví điện tử, Top đơn vị thụ hưởng (Merchants) và bảng giao dịch sạch hỗ
+  trợ lọc chéo & drill-down.
+
+metadata:
+  cross_filters_enabled: true
+  color_scheme: "supersetColors"
+  refresh_frequency: 0
+  native_filter_configuration:
+    - id: "NATIVE_FILTER-full-date-02"
+      name: "Khoảng thời gian giao dịch"
+      filterType: "filter_time"
+      targets:
+        - dataset_name: "vw_clean_transactions"
+          column: "full_date"
+      defaultDataMask:
+        extraFormData:
+          time_range: "No filter"
+    - id: "NATIVE_FILTER-category-02"
+      name: "Danh mục chi tiêu"
+      filterType: "filter_select"
+      targets:
+        - dataset_name: "vw_clean_transactions"
+          column: "category_name"
+      controlValues:
+        multiSelect: true
+        enableEmptyFilter: false
+    - id: "NATIVE_FILTER-account-02"
+      name: "Tài khoản / Ví thanh toán"
+      filterType: "filter_select"
+      targets:
+        - dataset_name: "vw_clean_transactions"
+          column: "account_name"
+      controlValues:
+        multiSelect: true
+        enableEmptyFilter: false
+
+layout:
+  grid_columns: 12
+  rows:
+    - row_id: "ROW-01-HEATMAP"
+      charts:
+        - chart_uuid: "709f63dc-fff3-4132-b3ba-2418d964e98c"
+          width: 12
+          height: 56
+    - row_id: "ROW-02-DONUTS"
+      charts:
+        - chart_uuid: "d17df82d-8509-4964-a245-b0ebd341924e"
+          width: 6
+          height: 52
+        - chart_uuid: "bce5394d-3c81-4342-9673-b14a684f2c2c"
+          width: 6
+          height: 52
+    - row_id: "ROW-03-TOP-MERCHANTS"
+      charts:
+        - chart_uuid: "f9aa0be2-1446-41fa-9812-f0e240f2eeb5"
+          width: 12
+          height: 50
+    - row_id: "ROW-04-DRILLDOWN-TABLE"
+      charts:
+        - chart_uuid: "25288623-a4b8-4268-9337-c4c7ab60d34c"
+          width: 12
+          height: 56
+
+charts:
+  - uuid: "709f63dc-fff3-4132-b3ba-2418d964e98c"
+    slice_name: "Heatmap: Mật Độ Chi Tiêu Theo Khung Giờ × Thứ Trong Tuần (Câu hỏi 3)"
+    viz_type: "heatmap_v2"
+    dataset_name: "vw_spending_heatmap"
+    virtual_dataset_ref: "ds_spending_heatmap_behavior"
+    business_question: "BQ3"
+    params:
+      viz_type: "heatmap_v2"
+      x_axis: "hour_label"
+      groupby: "day_name"
+      metric:
+        expressionType: "SIMPLE"
+        column:
+          column_name: "total_spending"
+        aggregate: "SUM"
+        label: "Tổng chi tiêu (VND)"
+      linear_color_scheme: "superset_seq_1"
+      show_values: false
+      show_legend: true
+      normalize_across: "heatmap"
+      yscale_interval: -1
+      xscale_interval: -1
+      sort_x_axis: "alpha_asc"
+      row_limit: 500
+
+  - uuid: "d17df82d-8509-4964-a245-b0ebd341924e"
+    slice_name: "Tỷ Trọng Chi Tiêu Theo Danh Mục (Donut Chart)"
+    viz_type: "pie"
+    dataset_name: "vw_clean_transactions"
+    virtual_dataset_ref: "ds_transactions_enriched"
+    business_question: "BQ2"
+    params:
+      viz_type: "pie"
+      groupby:
+        - "category_name"
+      metric:
+        expressionType: "SIMPLE"
+        column:
+          column_name: "abs_amount"
+        aggregate: "SUM"
+        label: "Tổng chi (VND)"
+      adhoc_filters:
+        - expressionType: "SIMPLE"
+          subject: "direction"
+          operator: "=="
+          comparator: "EXPENSE"
+          clause: "WHERE"
+          isExtra: false
+          isNew: false
+      donut: true
+      innerRadius: 45
+      outerRadius: 75
+      show_labels: true
+      label_type: "key_percent"
+      show_legend: true
+      color_scheme: "supersetColors"
+      row_limit: 20
+
+  - uuid: "bce5394d-3c81-4342-9673-b14a684f2c2c"
+    slice_name: "Phân Bổ Chi Tiêu Theo Nguồn Tiền / Ví Điện Tử"
+    viz_type: "pie"
+    dataset_name: "vw_clean_transactions"
+    virtual_dataset_ref: "ds_transactions_enriched"
+    business_question: "BQ3"
+    params:
+      viz_type: "pie"
+      groupby:
+        - "account_name"
+      metric:
+        expressionType: "SIMPLE"
+        column:
+          column_name: "abs_amount"
+        aggregate: "SUM"
+        label: "Tổng chi (VND)"
+      adhoc_filters:
+        - expressionType: "SIMPLE"
+          subject: "direction"
+          operator: "=="
+          comparator: "EXPENSE"
+          clause: "WHERE"
+          isExtra: false
+          isNew: false
+      donut: true
+      innerRadius: 40
+      outerRadius: 75
+      show_labels: true
+      label_type: "key_percent"
+      show_legend: true
+      color_scheme: "supersetColors"
+
+  - uuid: "f9aa0be2-1446-41fa-9812-f0e240f2eeb5"
+    slice_name: "Top Đơn Vị Thụ Hưởng (Merchants) Chi Tiêu Nhiều Nhất"
+    viz_type: "table"
+    dataset_name: "vw_clean_transactions"
+    virtual_dataset_ref: "ds_transactions_enriched"
+    business_question: "BQ3"
+    params:
+      viz_type: "table"
+      query_mode: "aggregate"
+      groupby:
+        - "merchant_name"
+        - "category_name"
+      metrics:
+        - expressionType: "SIMPLE"
+          column:
+            column_name: "transaction_id"
+          aggregate: "COUNT"
+          label: "Số giao dịch"
+        - expressionType: "SIMPLE"
+          column:
+            column_name: "abs_amount"
+          aggregate: "SUM"
+          label: "Tổng chi tiêu (VND)"
+        - expressionType: "SIMPLE"
+          column:
+            column_name: "abs_amount"
+          aggregate: "AVG"
+          label: "Trung bình / GD (VND)"
+      adhoc_filters:
+        - expressionType: "SIMPLE"
+          subject: "direction"
+          operator: "=="
+          comparator: "EXPENSE"
+          clause: "WHERE"
+          isExtra: false
+          isNew: false
+      order_desc: true
+      row_limit: 20
+      show_cell_bars: true
+      include_search: true
+
+  - uuid: "25288623-a4b8-4268-9337-c4c7ab60d34c"
+    slice_name: "Bảng Chi Tiết Giao Dịch Sạch (Drill-down & Tìm Kiếm)"
+    viz_type: "table"
+    dataset_name: "vw_clean_transactions"
+    virtual_dataset_ref: "ds_transactions_enriched"
+    business_question: "BQ2, BQ3"
+    params:
+      viz_type: "table"
+      query_mode: "raw"
+      all_columns:
+        - "full_date"
+        - "hour"
+        - "day_name"
+        - "account_name"
+        - "category_name"
+        - "merchant_name"
+        - "direction"
+        - "amount"
+        - "clean_description"
+        - "source_type"
+      order_by_cols:
+        - "[\"full_date\", false]"
+      row_limit: 500
+      include_search: true
+      page_length: 15
+      color_pn: true

@@ -1,0 +1,295 @@
+# ==============================================================================
+# DASHBOARD 01: TỔNG QUAN DÒNG TIỀN (CASHFLOW OVERVIEW)
+# ==============================================================================
+# Chuẩn cấu hình Apache Superset (Portable YAML - không phụ thuộc ID cứng,
+# không chứa mật khẩu hay thông tin nhạy cảm).
+# Tác giả : Nguyễn Thị Khanh (MSV: 2351160531 - Nhóm 13 - 65HTTT)
+# Câu hỏi nghiệp vụ đáp ứng: BQ1 (Tỷ lệ tiết kiệm ròng), BQ2 (Vượt ngân sách),
+#                            BQ4 (Tốc độ đốt tiền & Dự phóng cuối tháng)
+# ==============================================================================
+
+version: "1.0.0"
+dashboard_title: "01. Tổng quan Dòng tiền (Cashflow Overview)"
+slug: "cashflow-overview"
+uuid: "a1010000-1365-4000-8000-000000000001"
+published: true
+database_name: "Personal Finance DW (PostgreSQL)"
+schema: "public"
+rls_column: "user_id"
+description: >-
+  Dashboard tổng quan dòng tiền cá nhân theo tháng và ngày: tổng thu thực,
+  tổng chi thực, tỷ lệ tiết kiệm ròng, dự phóng số dư cuối tháng, tốc độ đốt
+  ngân sách (Burn-rate Gauge), luồng di chuyển tiền Sankey và bảng giám sát
+  ngân sách vượt trần theo danh mục.
+
+metadata:
+  cross_filters_enabled: true
+  color_scheme: "supersetColors"
+  refresh_frequency: 0
+  native_filter_configuration:
+    - id: "NATIVE_FILTER-report-month-01"
+      name: "Kỳ báo cáo (Tháng)"
+      filterType: "filter_time"
+      targets:
+        - dataset_name: "vw_monthly_savings_rate"
+          column: "report_month"
+        - dataset_name: "vw_category_budget_monitoring"
+          column: "report_month"
+      defaultDataMask:
+        extraFormData:
+          time_range: "No filter"
+    - id: "NATIVE_FILTER-parent-category-01"
+      name: "Nhóm danh mục cha"
+      filterType: "filter_select"
+      targets:
+        - dataset_name: "vw_category_budget_monitoring"
+          column: "parent_category"
+      controlValues:
+        multiSelect: true
+        enableEmptyFilter: false
+
+layout:
+  grid_columns: 12
+  rows:
+    - row_id: "ROW-01-KPIS"
+      charts:
+        - chart_uuid: "21651f0d-2c3f-4e46-af5a-51171eb76301"
+          width: 3
+          height: 24
+        - chart_uuid: "c534ab3e-7ced-4c1b-a324-17528ddb0c6e"
+          width: 3
+          height: 24
+        - chart_uuid: "bba276ce-bcc1-4f9c-8179-efaa91e1eb67"
+          width: 3
+          height: 24
+        - chart_uuid: "862529c4-f03c-4755-9e3b-69a9cfb38dfa"
+          width: 3
+          height: 24
+    - row_id: "ROW-02-BURN-AND-TREND"
+      charts:
+        - chart_uuid: "0c19a136-edde-472b-9356-6027793029fe"
+          width: 5
+          height: 48
+        - chart_uuid: "72fe17ef-352f-4561-be2d-8c92b84f2678"
+          width: 7
+          height: 48
+    - row_id: "ROW-03-DAILY-NET-CASHFLOW"
+      charts:
+        - chart_uuid: "d1010009-1365-4000-8000-000000000009"
+          width: 12
+          height: 46
+    - row_id: "ROW-04-SANKEY"
+      charts:
+        - chart_uuid: "053fb5ae-b22f-425e-b18d-f04ddd7e084c"
+          width: 12
+          height: 56
+    - row_id: "ROW-05-BUDGET-TABLE"
+      charts:
+        - chart_uuid: "e9b03dfb-58cd-4d70-9984-e6e38fce20af"
+          width: 12
+          height: 54
+
+charts:
+  - uuid: "21651f0d-2c3f-4e46-af5a-51171eb76301"
+    slice_name: "KPI: Tổng Thu Nhập Tháng Hiện Tại (VND)"
+    viz_type: "big_number_total"
+    dataset_name: "vw_burn_rate_gauge"
+    virtual_dataset_ref: "ds_burn_rate_eom_projection"
+    business_question: "BQ1"
+    params:
+      viz_type: "big_number_total"
+      metric:
+        expressionType: "SIMPLE"
+        column:
+          column_name: "mtd_income"
+        aggregate: "MAX"
+        label: "Thu nhập tháng (VND)"
+      subheader: "Tháng hiện tại (đã loại chuyển nội bộ)"
+      y_axis_format: ",.0f"
+      header_font_size: 0.4
+      subheader_font_size: 0.15
+
+  - uuid: "c534ab3e-7ced-4c1b-a324-17528ddb0c6e"
+    slice_name: "KPI: Tổng Chi Tiêu Tháng Hiện Tại (VND)"
+    viz_type: "big_number_total"
+    dataset_name: "vw_burn_rate_gauge"
+    virtual_dataset_ref: "ds_burn_rate_eom_projection"
+    business_question: "BQ1"
+    params:
+      viz_type: "big_number_total"
+      metric:
+        expressionType: "SIMPLE"
+        column:
+          column_name: "mtd_expense"
+        aggregate: "MAX"
+        label: "Chi tiêu tháng (VND)"
+      subheader: "Thực chi lũy kế trong tháng"
+      y_axis_format: ",.0f"
+      header_font_size: 0.4
+      subheader_font_size: 0.15
+
+  - uuid: "bba276ce-bcc1-4f9c-8179-efaa91e1eb67"
+    slice_name: "KPI: Tỷ Lệ Tiết Kiệm Ròng Tháng (%)"
+    viz_type: "big_number_total"
+    dataset_name: "vw_burn_rate_gauge"
+    virtual_dataset_ref: "ds_burn_rate_eom_projection"
+    business_question: "BQ1"
+    params:
+      viz_type: "big_number_total"
+      metric:
+        expressionType: "SIMPLE"
+        column:
+          column_name: "mtd_savings_rate_pct"
+        aggregate: "MAX"
+        label: "Tiết kiệm ròng (%)"
+      subheader: "Câu hỏi 1: (Thu - Chi) / Thu × 100%"
+      y_axis_format: ".2f"
+      header_font_size: 0.4
+      subheader_font_size: 0.15
+
+  - uuid: "862529c4-f03c-4755-9e3b-69a9cfb38dfa"
+    slice_name: "KPI: Số Dư Cuối Tháng Dự Kiến (VND)"
+    viz_type: "big_number_total"
+    dataset_name: "vw_burn_rate_gauge"
+    virtual_dataset_ref: "ds_burn_rate_eom_projection"
+    business_question: "BQ4"
+    params:
+      viz_type: "big_number_total"
+      metric:
+        expressionType: "SIMPLE"
+        column:
+          column_name: "projected_eom_balance"
+        aggregate: "MAX"
+        label: "Dự kiến cuối tháng"
+      subheader: "Câu hỏi 4: Dự phóng theo tốc độ chi"
+      y_axis_format: ",.0f"
+      header_font_size: 0.4
+      subheader_font_size: 0.15
+
+  - uuid: "0c19a136-edde-472b-9356-6027793029fe"
+    slice_name: "Tốc Độ Đốt Ngân Sách Tháng Hiện Tại (%)"
+    viz_type: "gauge_chart"
+    dataset_name: "vw_burn_rate_gauge"
+    virtual_dataset_ref: "ds_burn_rate_eom_projection"
+    business_question: "BQ2, BQ4"
+    params:
+      viz_type: "gauge_chart"
+      metric:
+        expressionType: "SIMPLE"
+        column:
+          column_name: "budget_utilization_pct"
+        aggregate: "MAX"
+        label: "Tỷ lệ dùng ngân sách (%)"
+      min_val: 0
+      max_val: 150
+      start_angle: 225
+      end_angle: -45
+      show_pointer: true
+      show_progress: true
+      value_formatter: "{value}%"
+      intervals: "0,80,100,150"
+      interval_color_indices: "1,2,3"
+
+  - uuid: "72fe17ef-352f-4561-be2d-8c92b84f2678"
+    slice_name: "Thu Nhập vs Chi Tiêu & Tiết Kiệm Ròng Theo Tháng"
+    viz_type: "echarts_timeseries_bar"
+    dataset_name: "vw_monthly_savings_rate"
+    virtual_dataset_ref: "ds_cashflow_monthly"
+    business_question: "BQ1"
+    params:
+      viz_type: "echarts_timeseries_bar"
+      x_axis: "report_month"
+      time_grain_sqla: "P1M"
+      metrics:
+        - expressionType: "SIMPLE"
+          column:
+            column_name: "total_income"
+          aggregate: "SUM"
+          label: "Thu nhập thực"
+        - expressionType: "SIMPLE"
+          column:
+            column_name: "total_expense"
+          aggregate: "SUM"
+          label: "Chi tiêu thực"
+        - expressionType: "SIMPLE"
+          column:
+            column_name: "net_savings"
+          aggregate: "SUM"
+          label: "Tiết kiệm ròng"
+      color_scheme: "supersetColors"
+      show_legend: true
+      y_axis_format: ",.0f"
+      rich_tooltip: true
+
+  - uuid: "d1010009-1365-4000-8000-000000000009"
+    slice_name: "Biến Động Dòng Tiền Ròng & Tích Lũy Theo Ngày"
+    viz_type: "echarts_timeseries_line"
+    dataset_name: "vw_bi_cashflow_daily"
+    virtual_dataset_ref: "ds_cashflow_daily"
+    business_question: "BQ1"
+    params:
+      viz_type: "echarts_timeseries_line"
+      x_axis: "full_date"
+      time_grain_sqla: "P1D"
+      metrics:
+        - expressionType: "SIMPLE"
+          column:
+            column_name: "net_cashflow"
+          aggregate: "SUM"
+          label: "Dòng tiền ròng ngày (VND)"
+        - expressionType: "SIMPLE"
+          column:
+            column_name: "cumulative_net_cashflow"
+          aggregate: "MAX"
+          label: "Dòng tiền ròng lũy kế (VND)"
+      color_scheme: "supersetColors"
+      show_legend: true
+      y_axis_format: "+,.0f"
+      rich_tooltip: true
+      markerEnabled: false
+
+  - uuid: "053fb5ae-b22f-425e-b18d-f04ddd7e084c"
+    slice_name: "Sankey: Luồng Di Chuyển Dòng Tiền (Thu Nhập → Quỹ Chi → Danh Mục)"
+    viz_type: "sankey_v2"
+    dataset_name: "vw_cashflow_sankey"
+    virtual_dataset_ref: "ds_transactions_enriched"
+    business_question: "BQ1, BQ2"
+    params:
+      viz_type: "sankey_v2"
+      source: "source"
+      target: "target"
+      metric:
+        expressionType: "SIMPLE"
+        column:
+          column_name: "value"
+        aggregate: "SUM"
+        label: "Giá trị dòng tiền (VND)"
+      color_scheme: "supersetColors"
+      row_limit: 100
+
+  - uuid: "e9b03dfb-58cd-4d70-9984-e6e38fce20af"
+    slice_name: "Giám Sát Ngân Sách Vượt Trần Theo Danh Mục (Câu hỏi 2)"
+    viz_type: "table"
+    dataset_name: "vw_category_budget_monitoring"
+    virtual_dataset_ref: "ds_category_budget_share"
+    business_question: "BQ2"
+    params:
+      viz_type: "table"
+      query_mode: "raw"
+      all_columns:
+        - "report_month"
+        - "parent_category"
+        - "category_name"
+        - "monthly_budget"
+        - "actual_spent"
+        - "over_budget_amount"
+        - "over_budget_pct"
+        - "is_over_budget"
+      order_by_cols:
+        - "[\"report_month\", false]"
+        - "[\"over_budget_pct\", false]"
+      row_limit: 200
+      include_search: true
+      page_length: 15
+      show_cell_bars: true
+      color_pn: true

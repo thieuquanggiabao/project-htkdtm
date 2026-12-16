@@ -1,0 +1,424 @@
+# ==============================================================================
+# ĐẶC TẢ CALCULATED COLUMNS & METRICS CỐT LÕI CHO APACHE SUPERSET
+# ==============================================================================
+# Đề tài  : Hệ thống Quản lý Tài chính Cá nhân Thông minh tích hợp thu thập
+#           dữ liệu tự động, AI phân loại và dự báo, trực quan hóa Superset
+# Nhóm    : nhom13-65httt (Lớp 65HTTT - Học phần HTKDTM)
+# Tác giả : Nguyễn Thị Khanh (MSV: 2351160531)
+# ==============================================================================
+
+metadata:
+  project: "Hệ thống Quản lý Tài chính Cá nhân Thông minh"
+  group: "nhom13-65httt"
+  author: "Nguyễn Thị Khanh (2351160531)"
+  database_name: "Personal Finance DW (PostgreSQL)"
+  schema: "public"
+  default_currency: "VND"
+  rls_column: "user_id"
+  version: "1.0.0"
+
+# ==============================================================================
+# 1. DANH MỤC VIRTUAL DATASETS (TƯƠNG ỨNG src/superset/datasets.sql)
+# ==============================================================================
+virtual_datasets:
+  - dataset_name: "ds_transactions_enriched"
+    mapped_view: "vw_clean_transactions"
+    main_dttm_col: "full_date"
+    rls_column: "user_id"
+    grain: "1 dòng = 1 giao dịch tài chính sạch (đã loại trừ chuyển tiền nội bộ)"
+    business_questions: ["BQ1", "BQ2", "BQ3", "BQ5"]
+    dashboards:
+      - "01. Tổng quan Dòng tiền"
+      - "02. Phân tích Hành vi Chi tiêu"
+      - "03. Dự báo & Cảnh báo AI"
+
+  - dataset_name: "ds_cashflow_monthly"
+    mapped_view: "vw_monthly_savings_rate"
+    main_dttm_col: "report_month"
+    rls_column: "user_id"
+    grain: "1 dòng = 1 người dùng x 1 tháng báo cáo"
+    business_questions: ["BQ1"]
+    dashboards:
+      - "01. Tổng quan Dòng tiền"
+
+  - dataset_name: "ds_cashflow_daily"
+    mapped_view: "vw_bi_cashflow_daily"
+    main_dttm_col: "full_date"
+    rls_column: "user_id"
+    grain: "1 dòng = 1 người dùng x 1 ngày giao dịch"
+    business_questions: ["BQ1", "BQ4"]
+    dashboards:
+      - "01. Tổng quan Dòng tiền"
+
+  - dataset_name: "ds_category_budget_share"
+    mapped_view: "vw_bi_category_spending"
+    main_dttm_col: "report_month"
+    rls_column: "user_id"
+    grain: "1 dòng = 1 người dùng x 1 tháng x 1 danh mục chi tiêu"
+    business_questions: ["BQ2"]
+    dashboards:
+      - "01. Tổng quan Dòng tiền"
+      - "02. Phân tích Hành vi Chi tiêu"
+
+  - dataset_name: "ds_spending_heatmap_behavior"
+    mapped_view: "vw_spending_heatmap"
+    main_dttm_col: null
+    rls_column: "user_id"
+    grain: "1 dòng = 1 người dùng x 1 thứ trong tuần x 1 khung giờ (0-23h)"
+    business_questions: ["BQ3"]
+    dashboards:
+      - "02. Phân tích Hành vi Chi tiêu"
+
+  - dataset_name: "ds_actual_vs_ai_forecast"
+    mapped_view: "vw_bi_forecast_variance"
+    main_dttm_col: "record_date"
+    rls_column: "user_id"
+    grain: "1 dòng = 1 người dùng x 1 ngày (ghép FULL OUTER JOIN Thực tế & Dự báo AI)"
+    business_questions: ["BQ4"]
+    dashboards:
+      - "03. Dự báo & Cảnh báo AI"
+
+  - dataset_name: "ds_burn_rate_eom_projection"
+    mapped_view: "vw_burn_rate_gauge"
+    main_dttm_col: "report_month"
+    rls_column: "user_id"
+    grain: "1 dòng = 1 người dùng (tháng phát sinh dữ liệu gần nhất)"
+    business_questions: ["BQ4"]
+    dashboards:
+      - "01. Tổng quan Dòng tiền"
+      - "03. Dự báo & Cảnh báo AI"
+
+  - dataset_name: "ds_anomaly_monitoring"
+    mapped_view: "vw_bi_anomaly_rate"
+    main_dttm_col: "full_date"
+    rls_column: "user_id"
+    grain: "1 dòng = 1 người dùng x 1 ngày x tài khoản x danh mục x đối tác x kênh nguồn"
+    business_questions: ["BQ5"]
+    dashboards:
+      - "03. Dự báo & Cảnh báo AI"
+
+# ==============================================================================
+# 2. CALCULATED COLUMNS (BIỂU THỨC TÍNH THEO DÒNG TRONG APACHE SUPERSET)
+# ==============================================================================
+calculated_columns:
+  - column_name: "abs_amount"
+    verbose_name: "Giá trị tuyệt đối giao dịch (VND)"
+    dataset: "ds_transactions_enriched"
+    data_type: "NUMERIC(15,2)"
+    expression: "ABS(amount)"
+    description: "Chuẩn hóa số tiền chi (lưu âm trong fact_transactions) sang giá trị dương để cộng dồn và vẽ biểu đồ."
+
+  - column_name: "income_amount"
+    verbose_name: "Tiền thu trên dòng giao dịch"
+    dataset: "ds_transactions_enriched"
+    data_type: "NUMERIC(15,2)"
+    expression: "CASE WHEN direction = 'INCOME' THEN amount ELSE 0 END"
+    description: "Tách riêng dòng tiền thu vào theo từng bản ghi giao dịch."
+
+  - column_name: "expense_amount"
+    verbose_name: "Tiền chi trên dòng giao dịch"
+    dataset: "ds_transactions_enriched"
+    data_type: "NUMERIC(15,2)"
+    expression: "CASE WHEN direction = 'EXPENSE' THEN ABS(amount) ELSE 0 END"
+    description: "Tách riêng dòng tiền chi ra (giá trị dương) theo từng bản ghi giao dịch."
+
+  - column_name: "signed_cashflow"
+    verbose_name: "Dòng tiền có dấu (Thu dương / Chi âm)"
+    dataset: "ds_transactions_enriched"
+    data_type: "NUMERIC(15,2)"
+    expression: "CASE WHEN direction = 'INCOME' THEN amount WHEN direction = 'EXPENSE' THEN -ABS(amount) ELSE 0 END"
+    description: "Hỗ trợ tính nhanh Dòng tiền ròng bằng SUM(signed_cashflow) trên mọi lát cắt thời gian hoặc tài khoản."
+
+  - column_name: "report_month"
+    verbose_name: "Tháng báo cáo"
+    dataset: "ds_transactions_enriched"
+    data_type: "DATE"
+    expression: "DATE_TRUNC('month', full_date)::DATE"
+    description: "Quy đổi ngày giao dịch về ngày đầu tháng (YYYY-MM-01) để đồng bộ bộ lọc thời gian giữa các dashboard."
+
+  - column_name: "time_slot"
+    verbose_name: "Khung giờ chi tiêu"
+    dataset: "ds_transactions_enriched"
+    data_type: "VARCHAR"
+    expression: |
+      CASE
+          WHEN hour BETWEEN 0 AND 5 THEN 'Đêm muộn (00h-05h)'
+          WHEN hour BETWEEN 6 AND 11 THEN 'Buổi sáng (06h-11h)'
+          WHEN hour BETWEEN 12 AND 17 THEN 'Buổi chiều (12h-17h)'
+          ELSE 'Buổi tối (18h-23h)'
+      END
+    description: "Phân nhóm 24 giờ thành 4 khung sinh hoạt giúp nhận diện hành vi chi tiêu khuya/tối theo cảm xúc."
+
+  - column_name: "day_type"
+    verbose_name: "Loại ngày (Ngày thường / Cuối tuần)"
+    dataset: "ds_transactions_enriched"
+    data_type: "VARCHAR"
+    expression: "CASE WHEN is_weekend THEN 'Cuối tuần' ELSE 'Ngày thường' END"
+    description: "Phân tách hành vi chi tiêu giữa ngày làm việc (Thứ 2 - Thứ 6) và cuối tuần (Thứ 7 - Chủ Nhật)."
+
+  - column_name: "budget_status"
+    verbose_name: "Trạng thái ngân sách danh mục"
+    dataset: "ds_category_budget_share"
+    data_type: "VARCHAR"
+    expression: |
+      CASE
+          WHEN monthly_budget <= 0 THEN 'Không đặt hạn mức'
+          WHEN actual_spent > monthly_budget THEN 'Vượt ngân sách'
+          WHEN actual_spent >= monthly_budget * 0.80 THEN 'Cảnh báo (>= 80%)'
+          ELSE 'Trong hạn mức'
+      END
+    description: "Phân loại mức độ tiêu thụ ngân sách làm điều kiện tô màu có điều kiện và cấu hình Alerts."
+
+  - column_name: "anomaly_severity"
+    verbose_name: "Mức độ bất thường AI"
+    dataset: "ds_transactions_enriched"
+    data_type: "VARCHAR"
+    expression: |
+      CASE
+          WHEN NOT is_anomaly THEN 'Bình thường'
+          WHEN anomaly_score >= 0.85 THEN 'Cao (>= 0.85)'
+          WHEN anomaly_score >= 0.65 THEN 'Trung bình (0.65 - 0.84)'
+          ELSE 'Thấp (< 0.65)'
+      END
+    description: "Xếp hạng mức độ ưu tiên rà soát các giao dịch bị Isolation Forest / Z-Score gắn cờ."
+
+  - column_name: "is_within_ci_95"
+    verbose_name: "Nằm trong khoảng tin cậy 95% AI"
+    dataset: "ds_actual_vs_ai_forecast"
+    data_type: "BOOLEAN"
+    expression: "CASE WHEN actual_spending IS NOT NULL AND lower_bound IS NOT NULL AND upper_bound IS NOT NULL THEN (actual_spending BETWEEN lower_bound AND upper_bound) END"
+    description: "Xác định ngày có chi tiêu thực tế nằm trong dải dự báo [lower_bound, upper_bound] của mô hình Prophet."
+
+# ==============================================================================
+# 3. CORE METRICS (BIỂU THỨC TỔNG HỢP AGGREGATE TRONG APACHE SUPERSET)
+# ==============================================================================
+core_metrics:
+  - metric_name: "total_income"
+    verbose_name: "Tổng thu"
+    category: "Dòng tiền cốt lõi"
+    business_question: "BQ1"
+    dataset: "ds_transactions_enriched"
+    alternative_view: "vw_clean_transactions"
+    expression: "SUM(CASE WHEN direction = 'INCOME' THEN amount ELSE 0 END)"
+    d3format: ",.0f"
+    unit: "VND"
+    aggregation_rule: "Cộng dồn trực tiếp (Additive); đã loại trừ is_internal_transfer = TRUE"
+    warning_threshold: null
+    description: "Tổng toàn bộ khoản thu nhập thực nhận (lương, thưởng, freelance, lãi/cổ tức) trong kỳ lọc."
+
+  - metric_name: "total_expense"
+    verbose_name: "Tổng chi"
+    category: "Dòng tiền cốt lõi"
+    business_question: "BQ1"
+    dataset: "ds_transactions_enriched"
+    alternative_view: "vw_clean_transactions"
+    expression: "SUM(CASE WHEN direction = 'EXPENSE' THEN ABS(amount) ELSE 0 END)"
+    d3format: ",.0f"
+    unit: "VND"
+    aggregation_rule: "Cộng dồn trực tiếp (Additive); luôn trả về giá trị không âm"
+    warning_threshold: "Vượt tổng ngân sách tháng của các danh mục EXPENSE"
+    description: "Tổng toàn bộ khoản chi tiêu thực tế (thiết yếu, linh hoạt, tiết kiệm/đầu tư phát sinh chi) trong kỳ lọc."
+
+  - metric_name: "net_cashflow"
+    verbose_name: "Dòng tiền ròng"
+    category: "Dòng tiền cốt lõi"
+    business_question: "BQ1"
+    dataset: "ds_transactions_enriched"
+    alternative_view: "vw_bi_cashflow_daily"
+    expression: "SUM(CASE WHEN direction = 'INCOME' THEN amount WHEN direction = 'EXPENSE' THEN -ABS(amount) ELSE 0 END)"
+    d3format: "+,.0f"
+    unit: "VND"
+    aggregation_rule: "Cộng dồn trực tiếp (Additive) = Tổng thu - Tổng chi"
+    warning_threshold: "< 0 VND (Thâm hụt dòng tiền trong kỳ)"
+    description: "Chênh lệch giữa Tổng thu thực và Tổng chi thực; giá trị dương là thặng dư/tiết kiệm ròng, giá trị âm là thâm hụt."
+
+  - metric_name: "net_savings_rate_pct"
+    verbose_name: "Tỷ lệ tiết kiệm ròng (%)"
+    category: "Dòng tiền cốt lõi"
+    business_question: "BQ1"
+    dataset: "ds_transactions_enriched"
+    alternative_view: "vw_monthly_savings_rate"
+    expression: "(SUM(CASE WHEN direction = 'INCOME' THEN amount ELSE 0 END) - SUM(CASE WHEN direction = 'EXPENSE' THEN ABS(amount) ELSE 0 END)) * 100.0 / NULLIF(SUM(CASE WHEN direction = 'INCOME' THEN amount ELSE 0 END), 0)"
+    d3format: ".2f"
+    unit: "%"
+    aggregation_rule: "Phi cộng dồn (Non-additive - Ratio of Sums); tuyệt đối không lấy AVG hay SUM của cột % tính sẵn theo tháng"
+    warning_threshold: "< 20% (Dưới chuẩn quy tắc 50/30/20)"
+    description: "Phần trăm thu nhập thực giữ lại được sau khi trừ toàn bộ chi tiêu thực; trả về NULL nếu Tổng thu = 0."
+
+  - metric_name: "category_spending_share_pct"
+    verbose_name: "Tỷ trọng chi tiêu theo danh mục (%)"
+    category: "Cơ cấu & Ngân sách"
+    business_question: "BQ2"
+    dataset: "ds_category_budget_share"
+    alternative_view: "vw_bi_category_spending"
+    expression: "SUM(actual_spent) * 100.0 / NULLIF(SUM(SUM(actual_spent)) OVER (), 0)"
+    sql_note_for_single_month_table: "Trên biểu đồ Donut/Pie Superset dùng metric SUM(actual_spent) kết hợp chế độ hiển thị % tỷ trọng tự động, hoặc dùng trực tiếp cột spending_share_pct cho bảng một tháng."
+    d3format: ".2f"
+    unit: "%"
+    aggregation_rule: "Tỷ trọng danh mục trên tổng chi tiêu cùng người dùng và kỳ lọc"
+    warning_threshold: "Nhóm Linh hoạt (Wants) > 30% tổng chi"
+    description: "Tỷ lệ phần trăm chi tiêu của từng danh mục (hoặc nhóm cha) so với tổng chi tiêu trong kỳ."
+
+  - metric_name: "budget_utilization_pct"
+    verbose_name: "Tỷ lệ sử dụng ngân sách (%)"
+    category: "Cơ cấu & Ngân sách"
+    business_question: "BQ2"
+    dataset: "ds_category_budget_share"
+    alternative_view: "vw_category_budget_monitoring"
+    expression: "SUM(actual_spent) * 100.0 / NULLIF(SUM(monthly_budget), 0)"
+    d3format: ".2f"
+    unit: "%"
+    aggregation_rule: "Phi cộng dồn (Ratio of Sums)"
+    warning_threshold: ">= 80% (Cảnh báo) | > 100% (Vượt trần ngân sách)"
+    description: "Mức độ tiêu thụ hạn mức ngân sách đã đặt cho danh mục hoặc toàn bộ kế hoạch tháng."
+
+  - metric_name: "over_budget_amount"
+    verbose_name: "Số tiền vượt ngân sách"
+    category: "Cơ cấu & Ngân sách"
+    business_question: "BQ2"
+    dataset: "ds_category_budget_share"
+    alternative_view: "vw_category_budget_monitoring"
+    expression: "SUM(actual_spent) - SUM(monthly_budget)"
+    d3format: "+,.0f"
+    unit: "VND"
+    aggregation_rule: "Cộng dồn theo cùng kỳ tháng (dương là vượt trần, âm là còn dư hạn mức)"
+    warning_threshold: "> 0 VND"
+    description: "Phần chi tiêu vượt quá (hoặc tiết kiệm dưới) hạn mức ngân sách tháng của danh mục."
+
+  - metric_name: "over_budget_pct"
+    verbose_name: "Tỷ lệ vượt trần ngân sách (%)"
+    category: "Cơ cấu & Ngân sách"
+    business_question: "BQ2"
+    dataset: "ds_category_budget_share"
+    alternative_view: "vw_category_budget_monitoring"
+    expression: "(SUM(actual_spent) - SUM(monthly_budget)) * 100.0 / NULLIF(SUM(monthly_budget), 0)"
+    d3format: "+.2f"
+    unit: "%"
+    aggregation_rule: "Phi cộng dồn (Ratio of Sums)"
+    warning_threshold: "> 0% (Kích hoạt Superset Alert)"
+    description: "Phần trăm vượt trần so với hạn mức ngân sách tháng (trả lời trực tiếp Câu hỏi nghiệp vụ 2)."
+
+  - metric_name: "actual_vs_forecast_variance"
+    verbose_name: "Chênh lệch Thực tế vs Dự báo AI"
+    category: "Dự báo AI & Burn-rate"
+    business_question: "BQ4"
+    dataset: "ds_actual_vs_ai_forecast"
+    alternative_view: "vw_bi_forecast_variance"
+    expression: "SUM(CASE WHEN actual_spending IS NOT NULL AND predicted_spending IS NOT NULL THEN actual_spending - predicted_spending END)"
+    d3format: "+,.0f"
+    unit: "VND"
+    aggregation_rule: "Chỉ tính trên các ngày giao nhau có cả chi tiêu thực tế và giá trị dự báo AI"
+    warning_threshold: "> 0 VND (Chi thực tế cao hơn dự báo AI)"
+    description: "Độ lệch tuyệt đối giữa tổng chi tiêu thực tế và tổng chi tiêu mô hình AI dự báo trong giai đoạn đối chiếu."
+
+  - metric_name: "forecast_error_pct"
+    verbose_name: "Sai số tương đối Thực tế vs Dự báo AI (%)"
+    category: "Dự báo AI & Burn-rate"
+    business_question: "BQ4"
+    dataset: "ds_actual_vs_ai_forecast"
+    alternative_view: "vw_bi_forecast_variance"
+    expression: "SUM(CASE WHEN actual_spending IS NOT NULL AND predicted_spending IS NOT NULL THEN actual_spending - predicted_spending END) * 100.0 / NULLIF(SUM(CASE WHEN actual_spending IS NOT NULL AND predicted_spending IS NOT NULL THEN predicted_spending END), 0)"
+    d3format: "+.2f"
+    unit: "%"
+    aggregation_rule: "Phi cộng dồn (Ratio of Sums) trên tập ngày có cả actual và predicted"
+    warning_threshold: "Trị tuyệt đối > 15% (vượt ngưỡng KPI đề cương)"
+    description: "Tỷ lệ sai lệch có dấu giữa thực tế và dự báo AI; dương là chi vượt dự báo, âm là chi thấp hơn dự báo."
+
+  - metric_name: "forecast_mape_pct"
+    verbose_name: "Sai số dự báo tuyệt đối trung bình - MAPE (%)"
+    category: "Dự báo AI & Burn-rate"
+    business_question: "BQ4"
+    dataset: "ds_actual_vs_ai_forecast"
+    alternative_view: "vw_bi_forecast_variance"
+    expression: "AVG(CASE WHEN actual_spending IS NOT NULL AND predicted_spending IS NOT NULL AND actual_spending <> 0 THEN ABS(actual_spending - predicted_spending) * 100.0 / actual_spending END)"
+    d3format: ".2f"
+    unit: "%"
+    aggregation_rule: "Trung bình sai số phần trăm tuyệt đối theo ngày có cả actual (>0) và predicted"
+    warning_threshold: "> 15% (KPI mục tiêu của đề cương: MAPE <= 15%)"
+    description: "Chỉ số đánh giá chất lượng mô hình dự báo chuỗi thời gian (Prophet/ARIMA) so với dữ liệu thực tế."
+
+  - metric_name: "forecast_ci_coverage_pct"
+    verbose_name: "Tỷ lệ thực tế nằm trong khoảng tin cậy 95% (%)"
+    category: "Dự báo AI & Burn-rate"
+    business_question: "BQ4"
+    dataset: "ds_actual_vs_ai_forecast"
+    alternative_view: "vw_bi_forecast_variance"
+    expression: "COUNT(*) FILTER (WHERE actual_spending IS NOT NULL AND lower_bound IS NOT NULL AND upper_bound IS NOT NULL AND actual_spending BETWEEN lower_bound AND upper_bound) * 100.0 / NULLIF(COUNT(*) FILTER (WHERE actual_spending IS NOT NULL AND lower_bound IS NOT NULL AND upper_bound IS NOT NULL), 0)"
+    d3format: ".2f"
+    unit: "%"
+    aggregation_rule: "Phi cộng dồn (Ratio of Counts)"
+    warning_threshold: "< 80%"
+    description: "Tỷ lệ phần trăm số ngày chi tiêu thực tế rơi vào trong dải tin cậy 95% của mô hình AI."
+
+  - metric_name: "daily_burn_rate"
+    verbose_name: "Tốc độ đốt tiền trung bình/ngày"
+    category: "Dự báo AI & Burn-rate"
+    business_question: "BQ4"
+    dataset: "ds_burn_rate_eom_projection"
+    alternative_view: "vw_burn_rate_gauge"
+    expression: "SUM(mtd_expense) / NULLIF(SUM(days_elapsed), 0)"
+    d3format: ",.0f"
+    unit: "VND/ngày"
+    aggregation_rule: "Phi cộng dồn (Ratio of Sums)"
+    warning_threshold: "> (total_monthly_budget / 30)"
+    description: "Mức chi tiêu bình quân mỗi ngày tính từ đầu tháng đến ngày phát sinh giao dịch gần nhất."
+
+  - metric_name: "projected_eom_balance"
+    verbose_name: "Số dư cuối tháng dự phóng"
+    category: "Dự báo AI & Burn-rate"
+    business_question: "BQ4"
+    dataset: "ds_burn_rate_eom_projection"
+    alternative_view: "vw_burn_rate_gauge"
+    expression: "SUM(projected_eom_balance)"
+    d3format: "+,.0f"
+    unit: "VND"
+    aggregation_rule: "Thu nhập lũy kế tháng - (Chi thực tế lũy kế + Dự báo AI phần còn lại của tháng)"
+    warning_threshold: "< 0 VND (Nguy cơ thâm hụt tài khoản cuối tháng)"
+    description: "Ước tính thặng dư/thâm hụt cuối tháng dựa trên dữ liệu thu-chi thực tế kết hợp dự báo AI (không phải số dư tài khoản ngân hàng đồng bộ trực tiếp)."
+
+  - metric_name: "anomaly_transaction_count"
+    verbose_name: "Số lượng giao dịch bất thường"
+    category: "Phát hiện bất thường AI"
+    business_question: "BQ5"
+    dataset: "ds_anomaly_monitoring"
+    alternative_view: "vw_bi_anomaly_rate"
+    expression: "SUM(anomaly_count)"
+    d3format: ",d"
+    unit: "giao dịch"
+    aggregation_rule: "Cộng dồn trực tiếp (Additive)"
+    warning_threshold: ">= 1 giao dịch có anomaly_score >= 0.85 trong tuần"
+    description: "Tổng số giao dịch thu/chi bị mô hình AI (Isolation Forest + Z-Score) đánh dấu bất thường cần người dùng rà soát."
+
+  - metric_name: "anomaly_rate_pct"
+    verbose_name: "Tỷ lệ giao dịch bất thường (%)"
+    category: "Phát hiện bất thường AI"
+    business_question: "BQ5"
+    dataset: "ds_anomaly_monitoring"
+    alternative_view: "vw_bi_anomaly_rate"
+    expression: "SUM(anomaly_count) * 100.0 / NULLIF(SUM(eligible_transaction_count), 0)"
+    d3format: ".2f"
+    unit: "%"
+    aggregation_rule: "Phi cộng dồn (Ratio of Sums) trên tập giao dịch thu/chi sạch (loại trừ chuyển nội bộ)"
+    warning_threshold: "> 5% trong tuần (Tín hiệu cần rà soát sao kê)"
+    description: "Phần trăm giao dịch thu/chi bị AI gắn cờ bất thường trên tổng số giao dịch hợp lệ trong kỳ lọc."
+
+# ==============================================================================
+# 4. QUY CHUẨN ĐỊNH DẠNG & AN TOÀN TÍNH TOÁN BI
+# ==============================================================================
+formatting_standards:
+  currency:
+    code: "VND"
+    d3format: ",.0f"
+    signed_d3format: "+,.0f"
+    suffix: " đ"
+  percentage:
+    d3format: ".2f"
+    signed_d3format: "+.2f"
+    suffix: "%"
+  integer_count:
+    d3format: ",d"
+  guardrails:
+    - "Luôn lọc is_internal_transfer = FALSE trước khi tính Tổng thu, Tổng chi và Tỷ lệ tiết kiệm."
+    - "Luôn bọc mẫu số bằng NULLIF(..., 0) để tránh lỗi chia cho 0 khi người dùng mới chưa có thu nhập hoặc chưa đặt ngân sách."
+    - "Không cộng (SUM) hay lấy trung bình cộng (AVG) các cột phần trăm đã tính sẵn qua nhiều tháng; luôn tính Ratio of Sums trên tổng tử số và tổng mẫu số."
+    - "Giữ cột user_id trong mọi Virtual Dataset để Superset Embedded áp dụng Row-Level Security (RLS) tự động."
